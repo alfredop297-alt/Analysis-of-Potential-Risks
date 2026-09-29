@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de Riesgos - Herramienta de piso de operación (Paso 1)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS for Excel Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- html2pdf for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-teal-500 selection:text-white">
+
+    <!-- Top Header Navigation -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-500 to-emerald-400 flex items-center justify-center text-slate-900 shadow-lg shadow-teal-500/20 font-bold text-xl">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight text-white tracking-wide">Evaluación de Riesgos en piso de operación</h1>
+                    <p class="text-xs text-teal-400 font-medium">Metodología Paso 1 -Identificación de Peligros sin Protecciones - "Peligro Puro" </p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button onclick="exportToPDF()" class="bg-rose-600 hover:bg-rose-500 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center space-x-2 transition shadow-sm active:scale-95">
+                    <i class="fa-solid fa-file-pdf text-base"></i>
+                    <span class="hidden sm:inline">Exportar PDF</span>
+                </button>
+                <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-lg text-sm font-semibold flex items-center space-x-2 transition shadow-sm active:scale-95">
+                    <i class="fa-solid fa-file-excel text-base"></i>
+                    <span class="hidden sm:inline">Exportar Excel</span>
+                </button>
+                <button onclick="resetDataPrompt()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white p-2 sm:px-3 sm:py-2 rounded-lg text-sm font-medium flex items-center space-x-1.5 transition">
+                    <i class="fa-solid fa-rotate text-sm"></i>
+                    <span class="hidden sm:inline">Reiniciar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Machine Information Header Card -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-industry text-teal-600"></i>
+                    Información General del Levantamiento
+                </h2>
+                <span class="text-xs bg-slate-100 text-slate-600 font-medium px-2.5 py-1 rounded-full">Paso 1: Maquinaria</span>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5" for="machineName">
+                        Nombre de la Máquina <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <i class="fa-solid fa-gear"></i>
+                        </span>
+                        <input type="text" id="machineName" placeholder="Ej. Uctad" 
+                            class="w-full pl-9 pr-3 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 font-medium text-slate-800 transition placeholder:text-slate-400"
+                            oninput="updateHeaderInfo()">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5" for="sectionName">
+                        Sección / Área <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </span>
+                        <input type="text" id="sectionName" placeholder="Ej.HIDRAPULPER 1 " 
+                            class="w-full pl-9 pr-3 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-teal-500 focus:border-teal-500 font-medium text-slate-800 transition placeholder:text-slate-400"
+                            oninput="updateHeaderInfo()">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center font-bold text-base shrink-0">
+                    <i class="fa-solid fa-list-check"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-medium text-slate-500 truncate">Total Evaluados</p>
+                    <p class="text-lg font-extrabold text-slate-800" id="statTotalCount">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-lg bg-red-100 text-red-950 flex items-center justify-center font-bold text-base shrink-0">
+                    <i class="fa-solid fa-skull-crossbones"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-medium text-red-900 truncate">Inaceptables (&gt;500)</p>
+                    <p class="text-lg font-extrabold text-red-950" id="statInaceptableCount">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-base shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-medium text-slate-500 truncate">Altos (&gt;50-500)</p>
+                    <p class="text-lg font-extrabold text-rose-600" id="statAltoCount">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-base shrink-0">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-medium text-slate-500 truncate">Bajos (&gt;5-50)</p>
+                    <p class="text-lg font-extrabold text-emerald-600" id="statBajoCount">0</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-lg bg-green-100 text-green-700 flex items-center justify-center font-bold text-base shrink-0">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="text-[11px] font-medium text-slate-500 truncate">Aceptables (0-5)</p>
+                    <p class="text-lg font-extrabold text-green-700" id="statAceptableCount">0</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div>
+                <h3 class="text-lg font-bold text-slate-800">Matriz de Peligros Evaluados</h3>
+                <p class="text-xs text-slate-500">Agregue individualmente cada peligro detectado en la inspección de campo</p>
+            </div>
+            <button onclick="openRiskModal()" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center space-x-2 shadow-md shadow-teal-600/20 active:scale-95 transition">
+                <i class="fa-solid fa-plus"></i>
+                <span>Evaluar Nuevo Peligro</span>
+            </button>
+        </div>
+
+        <!-- Risks Data Table -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto custom-scrollbar">
+                <table class="w-full text-left text-sm border-collapse min-w-[1000px]" id="risksTable">
+                    <thead>
+                        <tr class="bg-slate-900 text-white text-xs font-semibold uppercase tracking-wider">
+                            <th class="py-3.5 px-3 text-center w-12 border-r border-slate-800">#</th>
+                            <th class="py-3.5 px-3 text-center w-16">Foto</th>
+                            <th class="py-3.5 px-3 min-w-[180px]">Categoría del Peligro</th>
+                            <th class="py-3.5 px-3 min-w-[140px]">Fuente</th>
+                            <th class="py-3.5 px-3 min-w-[140px]">Mecanismo</th>
+                            <th class="py-3.5 px-3 min-w-[160px]">Consecuencia</th>
+                            <th class="py-3.5 px-3 min-w-[160px]">Tarea / Acción</th>
+                            <th class="py-3.5 px-3 min-w-[220px]">Escenario de Riesgo</th>
+                            <th class="py-3.5 px-2 text-center">S</th>
+                            <th class="py-3.5 px-2 text-center">P</th>
+                            <th class="py-3.5 px-2 text-center">F</th>
+                            <th class="py-3.5 px-2 text-center">NP</th>
+                            <th class="py-3.5 px-3 text-center bg-slate-800">Estimación</th>
+                            <th class="py-3.5 px-3 text-center">Clasificación</th>
+                            <th class="py-3.5 px-3 text-center w-20">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="risksTableBody" class="divide-y divide-slate-100 text-xs font-medium text-slate-700">
+                        <!-- Dynamic risk rows rendered via JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="py-12 px-4 text-center">
+                <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto text-slate-400 mb-3 text-2xl">
+                    <i class="fa-solid fa-clipboard-list"></i>
+                </div>
+                <h4 class="text-base font-bold text-slate-700 mb-1">No hay peligros registrados</h4>
+                <p class="text-xs text-slate-500 max-w-md mx-auto mb-4">Haga clic en el botón a continuación para comenzar a evaluar los riesgos encontrados en la maquinaria de campo.</p>
+                <button onclick="openRiskModal()" class="bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-xl text-xs inline-flex items-center space-x-2 transition shadow">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>Registrar Primer Peligro</span>
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Form for Risk Entry/Editing -->
+    <div id="riskModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 hidden opacity-0 transition-opacity duration-200">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden transform scale-95 transition-transform duration-200" id="riskModalContent">
+            
+            <!-- Modal Header -->
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between border-b border-slate-800">
+                <div class="flex items-center space-x-2">
+                    <span class="w-7 h-7 rounded-lg bg-teal-500 text-slate-900 flex items-center justify-center font-bold text-xs" id="modalRiskNumBadge">#1</span>
+                    <h3 class="font-bold text-base text-white" id="modalTitle">Evaluación de Riesgo de Campo</h3>
+                </div>
+                <button onclick="closeRiskModal()" class="text-slate-400 hover:text-white p-1 rounded-lg transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Form Body (Scrollable) -->
+            <div class="p-5 overflow-y-auto custom-scrollbar space-y-5 flex-1">
+                
+                <!-- 1. Hazard Identification Group -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-4">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-teal-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-magnifying-glass font-bold"></i> 1. Identificación del Peligro
+                    </h4>
+
+                    <!-- Category -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1" for="modalCategory">
+                            Categoría del Peligro <span class="text-red-500">*</span>
+                        </label>
+                        <select id="modalCategory" class="w-full text-xs py-2 px-3 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 font-medium">
+                            <option value="">-- Seleccionar Categoría --</option>
+                        </select>
+                    </div>
+
+                    <!-- Fuente & Mecanismo -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="modalSourceSelect">
+                                Fuente del Peligro <span class="text-red-500">*</span>
+                            </label>
+                            <select id="modalSourceSelect" onchange="toggleCustomField('modalSourceSelect', 'modalSourceCustomContainer'); calcRiskScenario();" class="w-full text-xs py-2 px-3 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 font-medium">
+                                <option value="">-- Seleccionar Fuente --</option>
+                            </select>
+                            <div id="modalSourceCustomContainer" class="hidden mt-2">
+                                <input type="text" id="modalSourceCustom" placeholder="Escriba la Fuente personalizada..." 
+                                    class="w-full text-xs py-2 px-3 bg-amber-50 border border-amber-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-medium text-slate-800"
+                                    oninput="calcRiskScenario()">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="modalMechanismSelect">
+                                Mecanismo <span class="text-red-500">*</span>
+                            </label>
+                            <select id="modalMechanismSelect" onchange="toggleCustomField('modalMechanismSelect', 'modalMechanismCustomContainer'); calcRiskScenario();" class="w-full text-xs py-2 px-3 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 font-medium">
+                                <option value="">-- Seleccionar Mecanismo --</option>
+                            </select>
+                            <div id="modalMechanismCustomContainer" class="hidden mt-2">
+                                <input type="text" id="modalMechanismCustom" placeholder="Escriba el Mecanismo personalizado..." 
+                                    class="w-full text-xs py-2 px-3 bg-amber-50 border border-amber-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-medium text-slate-800"
+                                    oninput="calcRiskScenario()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Consecuencia & Intervención -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="modalConsequence">
+                                Consecuencia <span class="text-red-500">*</span>
+                            </label>
+                            <select id="modalConsequence" onchange="onConsequenceChange()" class="w-full text-xs py-2 px-3 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 font-medium">
+                                <option value="">-- Seleccionar Consecuencia --</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="modalTaskSelect">
+                                Intervención / Acción / Tarea <span class="text-red-500">*</span>
+                            </label>
+                            <select id="modalTaskSelect" onchange="toggleCustomField('modalTaskSelect', 'modalTaskCustomContainer'); calcRiskScenario();" class="w-full text-xs py-2 px-3 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:border-teal-500 font-medium">
+                                <option value="">-- Seleccionar Tarea --</option>
+                            </select>
+                            <div id="modalTaskCustomContainer" class="hidden mt-2">
+                                <input type="text" id="modalTaskCustom" placeholder="Escriba la Tarea / Acción personalizada..." 
+                                    class="w-full text-xs py-2 px-3 bg-amber-50 border border-amber-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-medium text-slate-800"
+                                    oninput="calcRiskScenario()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Photo Upload Section -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">
+                            <i class="fa-solid fa-camera text-teal-600 mr-1"></i> Evidencia Fotográfica (Opcional)
+                        </label>
+                        <div class="flex items-center space-x-3">
+                            <label class="cursor-pointer bg-white border border-slate-300 hover:border-teal-500 hover:bg-teal-50/50 text-slate-700 px-3 py-2 rounded-xl text-xs font-semibold flex items-center space-x-2 transition shadow-sm">
+                                <i class="fa-solid fa-cloud-arrow-up text-teal-600 text-sm"></i>
+                                <span>Subir / Tomar Foto</span>
+                                <input type="file" id="modalPhotoInput" accept="image/*" capture="environment" onchange="handlePhotoUpload(event)" class="hidden">
+                            </label>
+                            <button type="button" id="removePhotoBtn" onclick="removePhoto()" class="hidden bg-rose-50 hover:bg-rose-100 text-rose-600 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center space-x-1">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>Quitar</span>
+                            </button>
+                        </div>
+
+                        <!-- Photo Preview Box -->
+                        <div id="photoPreviewContainer" class="hidden mt-2 relative w-32 h-32 rounded-xl overflow-hidden border border-slate-300 shadow-sm bg-slate-100 group">
+                            <img id="photoPreviewImg" src="" alt="Previsualización" class="w-full h-full object-cover">
+                        </div>
+                    </div>
+
+                    <!-- Auto Generated Scenario -->
+                    <div class="bg-teal-50/70 p-3 rounded-lg border border-teal-200">
+                        <span class="block text-[11px] font-bold text-teal-800 uppercase tracking-wide mb-1">
+                            Escenario de Riesgo (Fórmula Automática: Consecuencia + Mecanismo + Fuente + Tarea):
+                        </span>
+                        <p id="modalScenarioPreview" class="text-xs font-semibold text-teal-950 italic min-h-[1.25rem]">
+                            Complete los campos arriba para generar el escenario...
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 2. Risk Estimation Parameters -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-4">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-teal-800 flex items-center gap-1.5">
+                        <i class="fa-solid fa-calculator font-bold"></i> 2. Estimación del Riesgo (Fórmula: S × P × F × NP)
+                    </h4>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                        <!-- Severidad (S) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="modalSeverity">
+                                Severidad (S)
+                            </label>
+                            <select id="modalSeverity" onchange="recalculateRiskScore()" class="w-full text-xs py-2 px-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-semibold">
+                                <option value="15">Fatalidad (15)</option>
+                                <option value="10">Mayor Irreversible Severo (10)</option>
+                                <option value="6">Mayor Irreversible (6)</option>
+                                <option value="4">Menor Irreversible (4)</option>
+                                <option value="2">Mayor Reversible (2)</option>
+                                <option value="0.5">Menor Reversible (0.5)</option>
+                                <option value="0.1">Bajo / Lesión Menor (0.1)</option>
+                            </select>
+                        </div>
+
+                        <!-- Probabilidad (P) - Fixed 15 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                Probabilidad (P)
+                            </label>
+                            <input type="text" value="15 (Fijo)" disabled class="w-full text-xs py-2 px-2.5 bg-slate-200/80 border border-slate-300 rounded-lg font-bold text-slate-600 text-center cursor-not-allowed">
+                        </div>
+
+                        <!-- Frecuencia (F) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="modalFrequency">
+                                Frecuencia (F)
+                            </label>
+                            <select id="modalFrequency" onchange="recalculateRiskScore()" class="w-full text-xs py-2 px-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-semibold">
+                                <option value="5">Constantemente (5)</option>
+                                <option value="4">Cada hora (4)</option>
+                                <option value="2.5" selected>Diario (2.5)</option>
+                                <option value="1.5">Semanal (1.5)</option>
+                                <option value="1">Mensual (1)</option>
+                                <option value="0.5">Anual (0.5)</option>
+                            </select>
+                        </div>
+
+                        <!-- Personas Expuestas (NP) -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1" for="modalPersons">
+                                Personas (#NP)
+                            </label>
+                            <select id="modalPersons" onchange="recalculateRiskScore()" class="w-full text-xs py-2 px-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 font-semibold">
+                                <option value="1" selected>1 a 2 Personas (1)</option>
+                                <option value="2">3 a 7 Personas (2)</option>
+                                <option value="4">8 a 15 Personas (4)</option>
+                                <option value="8">16 a 50 Personas (8)</option>
+                                <option value="12">Más de 50 Personas (12)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Risk Calculation Display Card -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <div class="bg-slate-900 text-white p-3 rounded-xl flex flex-col items-center justify-center">
+                            <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">Estimación del Riesgo (ER)</span>
+                            <span id="modalRiskScoreVal" class="text-2xl font-black text-teal-400">0.0</span>
+                        </div>
+
+                        <div id="modalRiskClassBox" class="p-3 rounded-xl border flex flex-col items-center justify-center transition-all bg-emerald-500 text-white border-emerald-600">
+                            <span class="text-[10px] font-semibold uppercase tracking-widest opacity-80">Clasificación del Riesgo</span>
+                            <span id="modalRiskClassVal" class="text-sm font-extrabold text-center tracking-wide">RIESGO BAJO / ACEPTABLE</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="bg-slate-100 px-5 py-3 flex items-center justify-end space-x-2 border-t border-slate-200">
+                <button onclick="closeRiskModal()" class="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition">
+                    Cancelar
+                </button>
+                <button onclick="saveRiskItem()" class="px-5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-md shadow-teal-600/20 active:scale-95">
+                    <i class="fa-solid fa-floppy-disk mr-1.5"></i> Guardar Peligro
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Image Zoom Modal -->
+    <div id="imageZoomModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-200" onclick="closeImageZoom()">
+        <div class="relative max-w-4xl max-h-[90vh] bg-slate-900 rounded-2xl overflow-hidden shadow-2xl p-2 border border-slate-700" onclick="event.stopPropagation()">
+            <button onclick="closeImageZoom()" class="absolute top-3 right-3 bg-slate-800/80 hover:bg-slate-700 text-white w-9 h-9 rounded-full flex items-center justify-center transition z-10">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <img id="imageZoomImg" src="" alt="Evidencia Fotográfica" class="max-w-full max-h-[85vh] object-contain rounded-xl mx-auto">
+        </div>
+    </div>
+
+    <!-- Toast Notification Message Box -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center space-x-3 border border-slate-700">
+            <span id="toastIcon" class="text-emerald-400 text-lg"><i class="fa-solid fa-circle-check"></i></span>
+            <p id="toastMessage" class="text-xs font-semibold">Guardado correctamente</p>
+        </div>
+    </div>
+
+    <script>
+        // Data Catalog Constants
+        const CATEGORIES_LIST = [
+            "1. Puntos de Atrapamiento / Nips",
+            "2. Superficies Filosas y Cuchillas",
+            "3. Proyección de Objetos",
+            "4. Peligros Eléctricos (Electrocución / Arco Eléctrico)",
+            "5. Peligros de Lógica de Control",
+            "6. Partes en Movimiento",
+            "7. Superficies Calientes / Generación de Calor / Calentamiento de Materia Prima, Subproducto y Producto Terminado",
+            "8. Electricidad Estática",
+            "9. Superficies Frías",
+            "10. Espacios Confinados/ Reducidos / Limitados",
+            "11. Ruido por arriba de los 85dBA",
+            "12. Vibraciones",
+            "13. Aislamiento y Disipación de Energía (Eléctrica, Hidráulica y Neumática) / Arranques Inesperados",
+            "14. Iluminación",
+            "15. Energía Neumática / Hidráulica",
+            "16. Paros (Normal - Emergencia) y Restablecimiento de la Máquina (Mecánico y Eléctrico)",
+            "17. Radiaciones Ionizantes / No Ionizantes (microondas, infrarrojo, luz ultravioleta, elementos radioactivos, láseres)",
+            "18. Riesgos Químicos: Exposición a sustancias químicas peligrosas",
+            "19. Riesgos Biológicos: Exposición a microorganismos",
+            "20. Riesgos Ergonómicos: Malas posturas, esfuerzo físico o movimientos repetitivos",
+            "21. Caídas a mismo nivel",
+            "22. Caídas a diferente nivel",
+            "23. Peligros de incendio/explosión/implosión",
+            "24. Riesgos Psicosociales",
+            "25. Cargas Suspendidas",
+            "26. Interacción con Equipo Móvil",
+            "27. Caída de Objetos (Gravedad)"
+        ];
+
+        const SOURCES_LIST = [
+            "Abertura en piso", "Aberturas en piso", "Adhesivo", "Adhesivo Caliente", "Alambre", "Agente biológico",
+            "Aire comprimido", "Ariete de compresión", "Arco eléctrico", "Aspas", "Atmósfera peligrosa", "Bacterias",
+            "Balancín", "Banda de alimentación", "Banda de descarga", "Banda de transmisión", "Banda transportadora",
+            "Barril de plastificación", "Barra de sellado", "Gancho de izaje", "Bobina suspendida", "Bobina de papel",
+            "Bobinas de papel", "Borde filoso", "Aplicador de adhesivo", "Boquilla de adhesivo", "Boquilla de inyección",
+            "Brazo de transferencia", "Brazo de transferencia servo", "Brazo envolvedor", "Brazo mecánico", "Brazo neumático",
+            "Cable de acero", "Cableado eléctrico", "Cadena de izaje", "Cadena de transmisión", "Cadena del mástil",
+            "Cadenas de izaje", "Calandra", "Centro de control de motores", "Cerrucho de corte", "Cilindro de cierre",
+            "Cilindro hidráulico", "Cilindro neumático", "Clamp para bobina", "Resorte bajo presión", "Compuerta", "Cople",
+            "Corredera", "Correderas", "Cortador / fresa / broca", "Cocina de flechas", "Criogénico", "Cuchilla",
+            "Cuchilla circular", "Cuchilla crepadora", "Cuchilla de corte de centros", "Cuchilla de Sinta", "Cuchilla de perforación",
+            "Cuchilla de recorte", "Cuchilla del rotor", "Cuchilla longitudinal", "Cuchilla rotativa", "Cuchilla transversal",
+            "Deficiencia de oxígeno", "Deslumbramiento", "Desnivel", "Desbobinador", "Disco de corte", "Dispositivo de perforación",
+            "Drenaje", "Ducto de recorte", "Agitador", "Eje de bobinado", "Eje de corte", "Flecha de Enrollado",
+            "Fecha de transmisión", "Flecha del rotor", "Flecha expansible", "Flecha de formador", "Flecha de Centros",
+            "Elemento rotativo", "Elevador de Flechas", "Empujador", "Empujador de núcleos", "Empujador de producto",
+            "Energía eléctrica 110 V", "Energía eléctrica 220 V", "Energía eléctrica 440 V", "Energía eléctrica 15 kVa",
+            "Electricidad estática", "Energía hidráulica", "Energía mecánica", "Energía mecánica almacenada", "Energía neumática",
+            "Energía potencial almacenada", "Energía térmica", "Energía Química", "Energía residual", "Engrane", "Escalera",
+            "Eslinga", "Espacio confinado", "Estiba de fibra reciclada", "Estiba de fibra virgen", "Estiba de producto terminado",
+            "Expulsor de núcleos", "Expulsores", "Extractor de polvo", "Fibra suspendida", "Fibras suspendidas", "Flama abierta",
+            "Flecha", "Flecha suspendida", "Fuente de ignición", "Freno de bobina", "Freno", "Gas inflamable", "Gas tóxico",
+            "Gases tóxicos", "Gofrador", "Grúa viajera", "Hidrapulper", "Horquilla", "Horno", "Humo", "Humo de soldadura",
+            "Humos", "Husillo", "Iluminación insuficiente", "Impulsor", "Línea de refrigerante", "Línea de vapor", "Lubricante",
+            "Mandril", "Manguera hidráulica", "Manguera neumática", "Material combustible", "Material fundido", "Material inflamable",
+            "Fibra caliente", "Mástil de montacargas", "Mesa de acumulación", "Mesa de paletizado", "Mesa de transferencia",
+            "Mesa elevadora", "Medio de acceso a Maquina", "Molde", "Montacargas", "Montacargas con clamp", "Montacargas con horquilla",
+            "Montacargas con horquillas", "Montacargas Electrico", "Mordaza", "Mordaza de sellado", "Motor eléctrico",
+            "Movimiento alternativo de mesa", "Centro de bobina", "Patín hidráulico", "Perno", "Pinza", "Pinza neumática",
+            "Piso irregular", "Piso mojado", "Piso resbaloso", "Pistón", "Pistón de Compactación", "Placa perforada",
+            "Plataforma", "Plataforma de elevación", "Plato fijo", "Plato giratorio", "Platina Inferior", "Platina Superior",
+            "Polipasto", "Polvo combustible", "Polvo de papel", "Polvo químico seco", "Polvo respirable", "Polea", "Portabobina",
+            "Portacuchillas", "Presión(Linea presurizada)", "Prensa de Succión", "Presión negativa", "Presión neumática",
+            "Productos químicos de limpieza", "Productos químicos de proceso", "Portabobinas", "Radiación infrarroja",
+            "Radiación ionizante", "Radiación láser", "Radiación ultravioleta", "Rack de almacenamiento", "Raspador", "Rebaba",
+            "Resistencia de calentamiento", "Resistencia de sellado", "Resistencia eléctrica", "Rodillo", "Rodillo bailarín",
+            "Rodillo de acero", "Rodillo de grabado", "Rodillo de hule", "Rodillo de alimentación", "Rodillo de alimentación de empaque",
+            "Rodillo de aplicación", "Rodillo de arrastre", "Rodillo de calandra", "Rodillo de contacto", "Rodillo de corte",
+            "Rodillo de desviación", "Rodillo de embobinado", "Rodillo de fieltro", "Rodillo gofrador", "Rodillo de pegado",
+            "Rodillo de perforación", "Rodillo de presión", "Rodillo de salida", "Rodillo de tarima", "Rodillo de transferencia",
+            "Rodillo formador", "Rodillo guía", "Rodillos guía de malla/tela", "Rodillo perforador", "Rodillo prensa",
+            "Rodillo de presión o entorchado", "Rodillos de prensa principal", "Rodillos de gofrado", "Rodillo y flecha", "Rotor",
+            "Ruido continuo superior a 85 dB(A)", "Secador YANKEE", "Sensor", "Solvente", "Superficie caliente", "Superficie cortante",
+            "Superficie fría", "Superficies calientes", "Superficies frías", "Sustancia corrosiva", "Sustancia inflamable",
+            "Sustancia oxidante", "Sustancia tóxica", "Sustancias corrosivas", "Sustancias inflamables", "Sustancias oxidantes",
+            "Sustancias tóxicas", "Tambor", "Tanque de almacenamiento", "Tanque de proceso", "Tarima", "Tarimas",
+            "Tambor de enrollado", "Tinta", "Tope mecánico", "Transformador", "Transportador de fibra", "Transportador de rodillos",
+            "Transportador de tablillas", "Transportador de banda", "Transportador de tarima", "Transportador de Cadenas",
+            "Transportadores de fibra", "Trailer de caja seca", "Tracto camión tipo góndola", "Tubería caliente", "Tubería de pasta",
+            "Tuberías de proceso", "Vacío", "Válvula", "Vapor caliente", "Vibración de cuerpo completo", "Vibración"
+        ];
+
+        const MECHANISMS = [
+            "Arco Electrico por", "Aplastamiento", "Aplastamiento por", "Atrapamiento en", "Atrapamiento entre", "Atrapamiento por",
+            "Caída a", "Caída a diferente nivel (<1.80m) a", "Caída a diferente nivel (>1.80m) a", "Caída a diferente nivel (<10m) a",
+            "Caída a diferente nivel (>10m) a", "Caída a diferente nivel (<10m) desde", "Caída a diferente nivel (>10m) desde",
+            "Caída desde", "Caída de", "Caída desde el mismo nivel por", "Colapso de", "Contacto con", "Contacto Con Energia",
+            "Corte con", "Corte por", "Derrame de", "Desprendimiento de", "Descarga de", "Explosión de", "Exposición a", "Fuga de",
+            "Golpeado contra", "Golpeado por", "Incendio de", "Inhalación de", "Levantamiento de", "Liberación de", "Manipulación de",
+            "Perdida de Agarre", "Perdida de equilibrio", "Perdida de Tracción", "Proyección de", "Punción con", "Radiación de",
+            "Ruido de", "Salpicadura de", "Sobreesfuerzo por", "Tropiezo con", "Vibración de", "Volcadura de"
+        ];
+
+        const CONSEQUENCES = [
+            { text: "Fatalidad", severity: 15 },
+            { text: "Paro cardiorrespiratorio", severity: 15 },
+            { text: "Asfixia", severity: 15 },
+            { text: "Asfixia por deficiencia de oxígeno", severity: 15 },
+            { text: "Quemadura de cuarto grado", severity: 15 },
+            { text: "Amputación más de dos Falanges", severity: 10 },
+            { text: "Amputación total de antebrazo", severity: 10 },
+            { text: "Amputación total de brazo", severity: 10 },
+            { text: "Amputación total de pierna", severity: 10 },
+            { text: "Ceguera permanente", severity: 10 },
+            { text: "Pérdida total de ambos ojos", severity: 10 },
+            { text: "Lesión de médula espinal", severity: 10 },
+            { text: "Traumatismo craneoencefálico", severity: 10 },
+            { text: "Electrocución", severity: 6 },
+            { text: "Amputación de dos falanges", severity: 6 },
+            { text: "Amputación total de mano", severity: 6 },
+            { text: "Amputación total de pie", severity: 6 },
+            { text: "Amputación total de dedo", severity: 6 },
+            { text: "Amputación parcial de mano", severity: 6 },
+            { text: "Amputación parcial de pierna", severity: 6 },
+            { text: "Daño pulmonar permanente", severity: 6 },
+            { text: "Pérdida permanente de la audición", severity: 6 },
+            { text: "Quemadura de tercer grado", severity: 6 },
+            { text: "Fractura de hueso mayor", severity: 6 },
+            { text: "Daño a órganos internos", severity: 6 },
+            { text: "Daño neurológico", severity: 6 },
+            { text: "Amputación de una falange", severity: 4 },
+            { text: "Amputación parcial de dedo", severity: 4 },
+            { text: "Amputación parcial de pie", severity: 4 },
+            { text: "Amputación parcial de pulgar", severity: 4 },
+            { text: "Amputación total de pulgar", severity: 4 },
+            { text: "Fractura de hueso menor", severity: 4 },
+            { text: "Lesión de nervio", severity: 4 },
+            { text: "Lesión de tendón", severity: 4 },
+            { text: "Ruptura de tendón", severity: 4 },
+            { text: "Perforación del globo ocular", severity: 4 },
+            { text: "Pérdida parcial de la audición", severity: 4 },
+            { text: "Pérdida parcial de la visión", severity: 4 },
+            { text: "Pérdida total de un ojo", severity: 4 },
+            { text: "Quemadura de segundo grado", severity: 4 },
+            { text: "Intoxicación aguda por ingestión", severity: 4 },
+            { text: "Intoxicación aguda por inhalación", severity: 4 },
+            { text: "Avulsión de tejido", severity: 2 },
+            { text: "Conmoción cerebral", severity: 2 },
+            { text: "Corte profundo", severity: 2 },
+            { text: "Esguince/Luxación", severity: 2 },
+            { text: "Herida o laceración que requiere sutura", severity: 2 },
+            { text: "Hernia", severity: 2 },
+            { text: "Hipoacusia", severity: 2 },
+            { text: "Intoxicación por absorción cutánea", severity: 2 },
+            { text: "Intoxicación sistémica", severity: 2 },
+            { text: "Lesión de córnea", severity: 2 },
+            { text: "Lesión de ligamento", severity: 2 },
+            { text: "Lesión musculoesquelética", severity: 2 },
+            { text: "Lesión pulmonar", severity: 2 },
+            { text: "Pérdida de movilidad", severity: 2 },
+            { text: "Quemadura de primer grado", severity: 2 },
+            { text: "Congelación de tejido", severity: 2 },
+            { text: "Lesión del tímpano", severity: 2 },
+            { text: "Pérdida de conocimiento", severity: 2 },
+            { text: "Desgarro muscular", severity: 0.5 },
+            { text: "Dolor lumbar", severity: 0.5 },
+            { text: "Fatiga muscular", severity: 0.5 },
+            { text: "Hematoma", severity: 0.5 },
+            { text: "Herida o laceración", severity: 0.5 },
+            { text: "Irritación de piel", severity: 0.5 },
+            { text: "Irritación ocular", severity: 0.5 },
+            { text: "Irritación respiratoria", severity: 0.5 },
+            { text: "Contusión", severity: 0.5 },
+            { text: "Herida superficial", severity: 0.5 },
+            { text: "Cuerpo extraño en ojo", severity: 0.5 },
+            { text: "Dermatitis química", severity: 0.5 },
+            { text: "Golpe de calor", severity: 0.5 },
+            { text: "Insolación", severity: 0.5 },
+            { text: "Hipotermia", severity: 0.5 },
+            { text: "Pérdida de Pulpejo", severity: 0.5 },
+            { text: "Sensibilización cutánea", severity: 0.5 },
+            { text: "Bajo / Lesión Menor", severity: 0.1 }
+        ];
+
+        const TASKS_LIST = [
+            "Operación normal",
+            "Limpieza",
+            "Mantenimiento preventivo",
+            "Mantenimiento correctivo",
+            "Ajuste / Calibración",
+            "Cambio de formato / Cambio de dados",
+            "Desatasco / Libere de obstrucción",
+            "Inspección / Supervisión",
+            "Lubricación",
+            "Alimentación de materia prima",
+            "Extracción de producto",
+            "Montaje / Desmontaje",
+            "Purga de líneas",
+            "Pruebas y puesta en marcha",
+            "Reparación eléctrica",
+            "Reparación mecánica"
+        ];
+    </script>
+
+    <script>
+        // Application State
+        let appData = {
+            machineName: "",
+            sectionName: "",
+            risks: []
+        };
+        let editingIndex = null;
+        let currentPhotoData = null;
+
+        // Initialize Page and Select Populators
+        window.onload = function() {
+            populateDropdowns();
+            loadFromLocalStorage();
+        };
+
+        function populateDropdowns() {
+            // Categories
+            const catSelect = document.getElementById('modalCategory');
+            catSelect.innerHTML = '<option value="">-- Seleccionar Categoría --</option>';
+            CATEGORIES_LIST.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                opt.textContent = cat;
+                catSelect.appendChild(opt);
+            });
+
+            // Sources
+            populateSelectWithOptions('modalSourceSelect', SOURCES_LIST, '-- Seleccionar Fuente --');
+            
+            // Mechanisms
+            populateSelectWithOptions('modalMechanismSelect', MECHANISMS, '-- Seleccionar Mecanismo --');
+
+            // Consequences
+            const consSelect = document.getElementById('modalConsequence');
+            consSelect.innerHTML = '<option value="">-- Seleccionar Consecuencia --</option>';
+            CONSEQUENCES.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.text;
+                opt.textContent = `${c.text} (S=${c.severity})`;
+                consSelect.appendChild(opt);
+            });
+
+            // Tasks
+            populateSelectWithOptions('modalTaskSelect', TASKS_LIST, '-- Seleccionar Tarea --');
+        }
+
+        function populateSelectWithOptions(selectId, items, placeholderText) {
+            const select = document.getElementById(selectId);
+            select.innerHTML = `<option value="">${placeholderText}</option>`;
+            items.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item;
+                opt.textContent = item;
+                select.appendChild(opt);
+            });
+            const customOpt = document.createElement('option');
+            customOpt.value = "__OTHER__";
+            customOpt.textContent = "-- Otro (Escribir personalizado) --";
+            select.appendChild(customOpt);
+        }
+
+        // Helper functions for Custom Fields
+        function toggleCustomField(selectId, containerId) {
+            const select = document.getElementById(selectId);
+            const container = document.getElementById(containerId);
+            if (select.value === "__OTHER__") {
+                container.classList.remove('hidden');
+            } else {
+                container.classList.add('hidden');
+            }
+        }
+
+        function getFieldValue(selectId, customInputId) {
+            const select = document.getElementById(selectId);
+            if (select.value === "__OTHER__") {
+                return document.getElementById(customInputId).value.trim();
+            }
+            return select.value;
+        }
+
+        function setFieldValue(selectId, customInputId, containerId, value, predefinedList) {
+            const select = document.getElementById(selectId);
+            const customInput = document.getElementById(customInputId);
+            const container = document.getElementById(containerId);
+
+            if (!value) {
+                select.value = "";
+                customInput.value = "";
+                container.classList.add('hidden');
+            } else if (predefinedList.includes(value)) {
+                select.value = value;
+                customInput.value = "";
+                container.classList.add('hidden');
+            } else {
+                select.value = "__OTHER__";
+                customInput.value = value;
+                container.classList.remove('hidden');
+            }
+        }
+
+        function updateHeaderInfo() {
+            appData.machineName = document.getElementById('machineName').value;
+            appData.sectionName = document.getElementById('sectionName').value;
+            saveToLocalStorage();
+        }
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem('risk_assessment_step1_data', JSON.stringify(appData));
+            } catch (e) {
+                console.warn("LocalStorage save error:", e);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const stored = localStorage.getItem('risk_assessment_step1_data');
+                if (stored) {
+                    appData = JSON.parse(stored);
+                    document.getElementById('machineName').value = appData.machineName || "";
+                    document.getElementById('sectionName').value = appData.sectionName || "";
+                    renderTable();
+                    updateStats();
+                }
+            } catch (e) {
+                console.warn("LocalStorage load error:", e);
+            }
+        }
+
+        // Photo Upload Handler with Compression
+        function handlePhotoUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxDimension = 800;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height && width > maxDimension) {
+                        height *= maxDimension / width;
+                        width = maxDimension;
+                    } else if (height > maxDimension) {
+                        width *= maxDimension / height;
+                        height = maxDimension;
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    currentPhotoData = canvas.toDataURL('image/jpeg', 0.75);
+                    displayPhotoPreview(currentPhotoData);
+                };
+                img.src = evt.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function displayPhotoPreview(dataUrl) {
+            const container = document.getElementById('photoPreviewContainer');
+            const img = document.getElementById('photoPreviewImg');
+            const removeBtn = document.getElementById('removePhotoBtn');
+
+            if (dataUrl) {
+                img.src = dataUrl;
+                container.classList.remove('hidden');
+                removeBtn.classList.remove('hidden');
+            } else {
+                img.src = "";
+                container.classList.add('hidden');
+                removeBtn.classList.add('hidden');
+            }
+        }
+
+        function removePhoto() {
+            currentPhotoData = null;
+            document.getElementById('modalPhotoInput').value = "";
+            displayPhotoPreview(null);
+        }
+
+        function zoomImage(src) {
+            const modal = document.getElementById('imageZoomModal');
+            const img = document.getElementById('imageZoomImg');
+            img.src = src;
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.remove('opacity-0'), 10);
+        }
+
+        function closeImageZoom() {
+            const modal = document.getElementById('imageZoomModal');
+            modal.classList.add('opacity-0');
+            setTimeout(() => modal.classList.add('hidden'), 200);
+        }
+
+        // Modal Controls
+        function openRiskModal(index = null) {
+            editingIndex = index;
+            const modal = document.getElementById('riskModal');
+            const content = document.getElementById('riskModalContent');
+
+            if (index !== null && appData.risks[index]) {
+                const item = appData.risks[index];
+                document.getElementById('modalTitle').textContent = `Editar Peligro #${index + 1}`;
+                document.getElementById('modalRiskNumBadge').textContent = `#${index + 1}`;
+                
+                document.getElementById('modalCategory').value = item.category || "";
+                
+                setFieldValue('modalSourceSelect', 'modalSourceCustom', 'modalSourceCustomContainer', item.source, SOURCES_LIST);
+                setFieldValue('modalMechanismSelect', 'modalMechanismCustom', 'modalMechanismCustomContainer', item.mechanism, MECHANISMS);
+                setFieldValue('modalTaskSelect', 'modalTaskCustom', 'modalTaskCustomContainer', item.task, TASKS_LIST);
+
+                document.getElementById('modalConsequence').value = item.consequence || "";
+                document.getElementById('modalSeverity').value = item.severity || "15";
+                document.getElementById('modalFrequency').value = item.frequency || "2.5";
+                document.getElementById('modalPersons').value = item.persons || "1";
+
+                currentPhotoData = item.photo || null;
+                displayPhotoPreview(currentPhotoData);
+            } else {
+                const nextNum = appData.risks.length + 1;
+                document.getElementById('modalTitle').textContent = `Evaluar Nuevo Peligro #${nextNum}`;
+                document.getElementById('modalRiskNumBadge').textContent = `#${nextNum}`;
+                
+                document.getElementById('modalCategory').value = "";
+                setFieldValue('modalSourceSelect', 'modalSourceCustom', 'modalSourceCustomContainer', "", SOURCES_LIST);
+                setFieldValue('modalMechanismSelect', 'modalMechanismCustom', 'modalMechanismCustomContainer', "", MECHANISMS);
+                setFieldValue('modalTaskSelect', 'modalTaskCustom', 'modalTaskCustomContainer', "", TASKS_LIST);
+
+                document.getElementById('modalConsequence').value = "";
+                document.getElementById('modalSeverity').value = "15";
+                document.getElementById('modalFrequency').value = "2.5";
+                document.getElementById('modalPersons').value = "1";
+
+                currentPhotoData = null;
+                displayPhotoPreview(null);
+            }
+
+            calcRiskScenario();
+            recalculateRiskScore();
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+            }, 10);
+        }
+
+        function closeRiskModal() {
+            const modal = document.getElementById('riskModal');
+            const content = document.getElementById('riskModalContent');
+            
+            modal.classList.add('opacity-0');
+            content.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 200);
+        }
+
+        function onConsequenceChange() {
+            const val = document.getElementById('modalConsequence').value;
+            const match = CONSEQUENCES.find(c => c.text === val);
+            if (match) {
+                document.getElementById('modalSeverity').value = match.severity;
+            }
+            calcRiskScenario();
+            recalculateRiskScore();
+        }
+
+        function calcRiskScenario() {
+            const consequence = document.getElementById('modalConsequence').value.trim();
+            const mechanism = getFieldValue('modalMechanismSelect', 'modalMechanismCustom');
+            const source = getFieldValue('modalSourceSelect', 'modalSourceCustom');
+            const task = getFieldValue('modalTaskSelect', 'modalTaskCustom');
+
+            let scenario = "";
+            if (consequence || mechanism || source || task) {
+                const parts = [];
+                if (consequence) parts.push(consequence);
+                if (mechanism) parts.push(`por ${mechanism.toLowerCase()}`);
+                if (source) parts.push(source);
+                if (task) parts.push(`durante ${task}`);
+                scenario = parts.join(" ").replace(/\s+/g, ' ');
+            } else {
+                scenario = "Complete los campos para construir el escenario automáticamente...";
+            }
+
+            document.getElementById('modalScenarioPreview').textContent = scenario;
+            return scenario;
+        }
+
+        function recalculateRiskScore() {
+            const S = parseFloat(document.getElementById('modalSeverity').value) || 0;
+            const P = 15;
+            const F = parseFloat(document.getElementById('modalFrequency').value) || 0;
+            const NP = parseFloat(document.getElementById('modalPersons').value) || 0;
+
+            const score = S * P * F * NP;
+            const formatted = score.toFixed(1);
+
+            document.getElementById('modalRiskScoreVal').textContent = formatted;
+
+            const classification = getRiskClassification(score);
+            const box = document.getElementById('modalRiskClassBox');
+            const txt = document.getElementById('modalRiskClassVal');
+
+            txt.textContent = classification.label;
+            box.className = `p-3 rounded-xl border flex flex-col items-center justify-center transition-all ${classification.bgClass} ${classification.textClass} ${classification.borderClass}`;
+        }
+
+        function getRiskClassification(score) {
+            if (score > 500) {
+                return {
+                    label: "RIESGO INACEPTABLE",
+                    level: "INACCEPTABLE",
+                    bgClass: "bg-red-950",
+                    textClass: "text-white",
+                    borderClass: "border-red-900",
+                    badgeClass: "bg-red-950 text-white border-red-800 shadow-sm font-extrabold"
+                };
+            } else if (score > 50) {
+                return {
+                    label: "RIESGO ALTO",
+                    level: "HIGH",
+                    bgClass: "bg-rose-600",
+                    textClass: "text-white",
+                    borderClass: "border-rose-700",
+                    badgeClass: "bg-rose-100 text-rose-800 border-rose-300 font-bold"
+                };
+            } else if (score > 5) {
+                return {
+                    label: "RIESGO BAJO",
+                    level: "LOW",
+                    bgClass: "bg-emerald-500",
+                    textClass: "text-white",
+                    borderClass: "border-emerald-600",
+                    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300 font-semibold"
+                };
+            } else {
+                return {
+                    label: "RIESGO ACEPTABLE",
+                    level: "ACCEPTABLE",
+                    bgClass: "bg-green-700",
+                    textClass: "text-white",
+                    borderClass: "border-green-800",
+                    badgeClass: "bg-green-100 text-green-900 border-green-300 font-semibold"
+                };
+            }
+        }
+
+        function saveRiskItem() {
+            const category = document.getElementById('modalCategory').value;
+            const source = getFieldValue('modalSourceSelect', 'modalSourceCustom');
+            const mechanism = getFieldValue('modalMechanismSelect', 'modalMechanismCustom');
+            const consequence = document.getElementById('modalConsequence').value;
+            const task = getFieldValue('modalTaskSelect', 'modalTaskCustom');
+
+            if (!category || !source || !mechanism || !consequence) {
+                showToast("Por favor complete todos los campos obligatorios (*)", true);
+                return;
+            }
+
+            const S = parseFloat(document.getElementById('modalSeverity').value);
+            const P = 15;
+            const F = parseFloat(document.getElementById('modalFrequency').value);
+            const NP = parseFloat(document.getElementById('modalPersons').value);
+            const score = S * P * F * NP;
+            const scenario = calcRiskScenario();
+            const classInfo = getRiskClassification(score);
+
+            const newItem = {
+                category,
+                source,
+                mechanism,
+                consequence,
+                task,
+                scenario,
+                severity: S,
+                probability: P,
+                frequency: F,
+                persons: NP,
+                score: parseFloat(score.toFixed(1)),
+                classification: classInfo.label,
+                level: classInfo.level,
+                photo: currentPhotoData || null
+            };
+
+            if (editingIndex !== null) {
+                appData.risks[editingIndex] = newItem;
+                showToast("Peligro actualizado con éxito");
+            } else {
+                appData.risks.push(newItem);
+                showToast("Nuevo peligro agregado con éxito");
+            }
+
+            saveToLocalStorage();
+            renderTable();
+            updateStats();
+            closeRiskModal();
+        }
+
+        function deleteRiskItem(idx) {
+            if (confirm(`¿Está seguro de eliminar el peligro #${idx + 1}?`)) {
+                appData.risks.splice(idx, 1);
+                saveToLocalStorage();
+                renderTable();
+                updateStats();
+                showToast("Peligro eliminado");
+            }
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('risksTableBody');
+            const emptyState = document.getElementById('emptyState');
+            tbody.innerHTML = "";
+
+            if (appData.risks.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            appData.risks.forEach((item, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/80 transition border-b border-slate-100";
+
+                const classInfo = getRiskClassification(item.score);
+
+                const photoCell = item.photo 
+                    ? `<button onclick="zoomImage('${item.photo}')" class="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 shadow-sm hover:opacity-80 transition block mx-auto">
+                        <img src="${item.photo}" class="w-full h-full object-cover">
+                       </button>`
+                    : `<span class="text-slate-300"><i class="fa-solid fa-image text-lg"></i></span>`;
+
+                tr.innerHTML = `
+                    <td class="py-3 px-3 text-center font-bold text-slate-500 border-r border-slate-100">${idx + 1}</td>
+                    <td class="py-3 px-2 text-center">${photoCell}</td>
+                    <td class="py-3 px-3 font-semibold text-slate-800">${escapeHtml(item.category)}</td>
+                    <td class="py-3 px-3">${escapeHtml(item.source)}</td>
+                    <td class="py-3 px-3">${escapeHtml(item.mechanism)}</td>
+                    <td class="py-3 px-3">${escapeHtml(item.consequence)}</td>
+                    <td class="py-3 px-3">${escapeHtml(item.task || '-')}</td>
+                    <td class="py-3 px-3 text-slate-600 italic bg-slate-50/50">${escapeHtml(item.scenario)}</td>
+                    <td class="py-3 px-2 text-center font-bold">${item.severity}</td>
+                    <td class="py-3 px-2 text-center text-slate-400 font-bold">${item.probability}</td>
+                    <td class="py-3 px-2 text-center font-bold">${item.frequency}</td>
+                    <td class="py-3 px-2 text-center font-bold">${item.persons}</td>
+                    <td class="py-3 px-3 text-center font-black text-slate-900 bg-slate-100/70">${item.score}</td>
+                    <td class="py-3 px-3 text-center">
+                        <span class="inline-block px-2.5 py-1 rounded-full text-[10px] uppercase border ${classInfo.badgeClass}">
+                            ${classInfo.label}
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 text-center space-x-1">
+                        <button onclick="openRiskModal(${idx})" title="Editar" class="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg transition">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="deleteRiskItem(${idx})" title="Eliminar" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateStats() {
+            const total = appData.risks.length;
+            let inaceptable = 0, alto = 0, bajo = 0, aceptable = 0;
+
+            appData.risks.forEach(item => {
+                if (item.score > 500) inaceptable++;
+                else if (item.score > 50) alto++;
+                else if (item.score > 5) bajo++;
+                else aceptable++;
+            });
+
+            document.getElementById('statTotalCount').textContent = total;
+            document.getElementById('statInaceptableCount').textContent = inaceptable;
+            document.getElementById('statAltoCount').textContent = alto;
+            document.getElementById('statBajoCount').textContent = bajo;
+            document.getElementById('statAceptableCount').textContent = aceptable;
+        }
+
+        // Export Functions
+        function exportToExcel() {
+            if (appData.risks.length === 0) {
+                showToast("Agregue al menos un peligro antes de exportar", true);
+                return;
+            }
+
+            const machine = appData.machineName.trim() || "Máquina No Especificada";
+            const section = appData.sectionName.trim() || "Sección General";
+
+            const rows = [];
+            rows.push(["MÁQUINA:", machine, "", "SECCIÓN:", section, "", "", "", "", "", "", "", "PASO 1: MAQUINARIA EN OPERACIÓN"]);
+            rows.push([]);
+
+            rows.push([
+                "Peligro #",
+                "Categoría de Peligro",
+                "Fuente",
+                "Mecanismo",
+                "Consecuencia",
+                "Intervención/Acción/Tarea",
+                "Escenario de Riesgo (Fuente + Mecanismo + Consecuencia)",
+                "Severidad",
+                "Probabilidad",
+                "Frecuencia",
+                "Número de Personas",
+                "Estimación del Riesgo",
+                "Clasificación del Riesgo",
+                "Categoría del Sistema de Seguridad Funcional de Diseño"
+            ]);
+
+            appData.risks.forEach((r, idx) => {
+                rows.push([
+                    idx + 1,
+                    r.category,
+                    r.source,
+                    r.mechanism,
+                    r.consequence,
+                    r.task,
+                    r.scenario,
+                    r.severity,
+                    r.probability,
+                    r.frequency,
+                    r.persons,
+                    r.score,
+                    r.classification,
+                    ""
+                ]);
+            });
+
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+
+            ws['!cols'] = [
+                { wch: 10 }, { wch: 35 }, { wch: 25 }, { wch: 25 },
+                { wch: 30 }, { wch: 30 }, { wch: 45 }, { wch: 12 },
+                { wch: 12 }, { wch: 12 }, { wch: 18 }, { wch: 20 },
+                { wch: 25 }, { wch: 30 }
+            ];
+
+            XLSX.utils.book_append_sheet(wb, ws, "Paso 1 - Análisis Riesgos");
+
+            const cleanName = machine.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+            XLSX.writeFile(wb, `Analisis_Riesgos_${cleanName}_Paso1.xlsx`);
+            showToast("Excel generado y descargado con éxito");
+        }
+
+        function exportToPDF() {
+            if (appData.risks.length === 0) {
+                showToast("Agregue al menos un peligro antes de exportar a PDF", true);
+                return;
+            }
+
+            const machine = appData.machineName.trim() || "Máquina No Especificada";
+            const section = appData.sectionName.trim() || "Sección General";
+            const dateStr = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
+
+            const container = document.createElement('div');
+            container.style.width = '1050px';
+            container.className = "p-8 bg-white font-sans text-slate-800";
+
+            let inacCount = 0, altoCount = 0, bajoCount = 0, aceptCount = 0;
+            appData.risks.forEach(r => {
+                if (r.score > 500) inacCount++;
+                else if (r.score > 50) altoCount++;
+                else if (r.score > 5) bajoCount++;
+                else aceptCount++;
+            });
+
+            let rowsHtml = '';
+            appData.risks.forEach((r, idx) => {
+                const photoHtml = r.photo 
+                    ? `<img src="${r.photo}" style="width: 45px; height: 45px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; margin: 0 auto;">`
+                    : `<span style="color:#cbd5e1; font-size: 9px;">Sin Foto</span>`;
+
+                rowsHtml += `
+                    <tr style="border-bottom: 1px solid #e2e8f0; font-size: 10px;">
+                        <td style="padding: 6px 4px; text-align: center; font-weight: bold; border-right: 1px solid #f1f5f9;">${idx + 1}</td>
+                        <td style="padding: 6px 4px; text-align: center;">${photoHtml}</td>
+                        <td style="padding: 6px; font-weight: 600; color: #1e293b;">${escapeHtml(r.category)}</td>
+                        <td style="padding: 6px;">${escapeHtml(r.source)}</td>
+                        <td style="padding: 6px;">${escapeHtml(r.mechanism)}</td>
+                        <td style="padding: 6px;">${escapeHtml(r.consequence)}</td>
+                        <td style="padding: 6px;">${escapeHtml(r.task || '-')}</td>
+                        <td style="padding: 6px; font-style: italic; color: #475569; background: #f8fafc;">${escapeHtml(r.scenario)}</td>
+                        <td style="padding: 6px 4px; text-align: center; font-weight: bold;">${r.severity}</td>
+                        <td style="padding: 6px 4px; text-align: center; color: #64748b;">${r.probability}</td>
+                        <td style="padding: 6px 4px; text-align: center; font-weight: bold;">${r.frequency}</td>
+                        <td style="padding: 6px 4px; text-align: center; font-weight: bold;">${r.persons}</td>
+                        <td style="padding: 6px; text-align: center; font-weight: 900; background: #f1f5f9;">${r.score}</td>
+                        <td style="padding: 6px; text-align: center;">
+                            <span style="display: inline-block; padding: 2px 6px; border-radius: 9999px; font-size: 8px; font-weight: 800; border: 1px solid; ${
+                                r.score > 500 ? 'background-color:#450a0a; color:#ffffff; border-color:#7f1d1d;' :
+                                r.score > 50 ? 'background-color:#ffe4e6; color:#9f1239; border-color:#fecdd3;' :
+                                r.score > 5 ? 'background-color:#d1fae5; color:#065f46; border-color:#a7f3d0;' :
+                                'background-color:#dcfce7; color:#14532d; border-color:#86efac;'
+                            }">
+                                ${r.classification}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            container.innerHTML = `
+                <div style="border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+                    <div>
+                        <h1 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0;">Reporte de Evaluación de Riesgos en Campo</h1>
+                        <p style="font-size: 11px; color: #0d9488; font-weight: 600; margin-top: 2px;">Metodología Paso 1 - Maquinaria en Operación</p>
+                    </div>
+                    <div style="text-align: right; font-size: 10px; color: #64748b;">
+                        <p style="margin:0;"><strong>Fecha de Emisión:</strong> ${dateStr}</p>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; background-color: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 16px; font-size: 11px;">
+                    <div><strong>Nombre de la Máquina:</strong> <span style="color: #0f766e;">${escapeHtml(machine)}</span></div>
+                    <div><strong>Área / Sección:</strong> <span style="color: #0f766e;">${escapeHtml(section)}</span></div>
+                    <div><strong>Total Peligros Evaluados:</strong> ${appData.risks.length}</div>
+                </div>
+
+                <div style="display: flex; gap: 8px; margin-bottom: 16px; font-size: 10px;">
+                    <div style="flex: 1; padding: 6px; border-radius: 6px; background: #450a0a; border: 1px solid #7f1d1d; color: #ffffff; font-weight: bold; text-align: center;">
+                        Inaceptables (&gt;500): ${inacCount}
+                    </div>
+                    <div style="flex: 1; padding: 6px; border-radius: 6px; background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; font-weight: bold; text-align: center;">
+                        Altos (&gt;50-500): ${altoCount}
+                    </div>
+                    <div style="flex: 1; padding: 6px; border-radius: 6px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-weight: bold; text-align: center;">
+                        Bajos (&gt;5-50): ${bajoCount}
+                    </div>
+                    <div style="flex: 1; padding: 6px; border-radius: 6px; background: #f0fdf4; border: 1px solid #86efac; color: #14532d; font-weight: bold; text-align: center;">
+                        Aceptables (0-5): ${aceptCount}
+                    </div>
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 10px; border: 1px solid #e2e8f0;">
+                    <thead>
+                        <tr style="background-color: #0f172a; color: white; font-size: 9px; text-transform: uppercase;">
+                            <th style="padding: 8px 4px; text-align: center; width: 30px;">#</th>
+                            <th style="padding: 8px 4px; text-align: center; width: 55px;">Foto</th>
+                            <th style="padding: 8px 6px;">Categoría</th>
+                            <th style="padding: 8px 6px;">Fuente</th>
+                            <th style="padding: 8px 6px;">Mecanismo</th>
+                            <th style="padding: 8px 6px;">Consecuencia</th>
+                            <th style="padding: 8px 6px;">Tarea</th>
+                            <th style="padding: 8px 6px;">Escenario de Riesgo</th>
+                            <th style="padding: 8px 4px; text-align: center;">S</th>
+                            <th style="padding: 8px 4px; text-align: center;">P</th>
+                            <th style="padding: 8px 4px; text-align: center;">F</th>
+                            <th style="padding: 8px 4px; text-align: center;">NP</th>
+                            <th style="padding: 8px 6px; text-align: center;">Estimación</th>
+                            <th style="padding: 8px 6px; text-align: center;">Clasificación</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                    </tbody>
+                </table>
+            `;
+
+            showToast("Generando documento PDF...");
+
+            const cleanName = machine.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+            const opt = {
+                margin: [8, 8, 8, 8],
+                filename: `Analisis_Riesgos_${cleanName}_Paso1.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true, logging: false },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+            };
+
+            html2pdf().set(opt).from(container).save().then(() => {
+                showToast("PDF descargado con éxito");
+            }).catch(err => {
+                console.error("PDF generation error:", err);
+                showToast("Ocurrió un error al generar el PDF", true);
+            });
+        }
+
+        function resetDataPrompt() {
+            if (confirm("¿Está seguro de reiniciar la evaluación? Se borrarán los datos ingresados actualmente.")) {
+                appData = { machineName: "", sectionName: "", risks: [] };
+                document.getElementById('machineName').value = "";
+                document.getElementById('sectionName').value = "";
+                saveToLocalStorage();
+                renderTable();
+                updateStats();
+                showToast("Formulario reiniciado");
+            }
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.textContent = msg;
+            toastIcon.innerHTML = isError 
+                ? `<i class="fa-solid fa-circle-exclamation text-rose-400"></i>`
+                : `<i class="fa-solid fa-circle-check text-emerald-400"></i>`;
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
