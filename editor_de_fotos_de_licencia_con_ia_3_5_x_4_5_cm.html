@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Foto para Licencia con IA (3.5 x 4.5 cm)</title>
+    <!-- Tailwind CSS para estilos modernos y responsivos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- MediaPipe Face Detection & Selfie Segmentation para IA en el navegador -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Patrón de cuadrícula sutil detrás del canvas */
+        .canvas-bg-grid {
+            background-color: #f1f5f9;
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        input[type="range"] {
+            accent-color: #2563eb;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Encabezado -->
+    <header class="bg-white border-b border-slate-200 px-4 py-4 shadow-sm">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <div class="bg-blue-600 text-white p-2 rounded-xl shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900">FotoCarnet IA Studio</h1>
+                    <p class="text-xs text-slate-500">Formato Oficial 3.5 × 4.5 cm (300 DPI) • Procesamiento 100% Local</p>
+                </div>
+            </div>
+            <span id="ai-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                Cargando modelos IA...
+            </span>
+        </div>
+    </header>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Panel Izquierdo: Controles y Carga -->
+        <div class="lg:col-span-5 bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+            
+            <!-- Paso 1: Subir Imagen -->
+            <div>
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-3">1. Subir Fotografía</h2>
+                <label id="drop-zone" class="flex flex-col items-center justify-center w-full h-36 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-blue-50 hover:border-blue-400 transition-colors p-4 text-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-500 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span class="text-sm font-medium text-slate-700">Haz clic o arrastra una foto aquí</span>
+                    <span class="text-xs text-slate-400 mt-1">JPG, PNG o WEBP (De frente y buena luz)</span>
+                    <input id="file-input" type="file" accept="image/*" class="hidden" />
+                </label>
+            </div>
+
+            <!-- Paso 2: Ajustes de IA y Encuadre -->
+            <div id="controls-panel" class="space-y-4 opacity-50 pointer-events-none transition-opacity">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">2. Ajustes Automáticos y Manuales</h2>
+                    <button id="btn-auto-center" class="text-xs font-medium text-blue-600 hover:text-blue-800 bg-blue-50 px-2.5 py-1 rounded-lg transition">
+                        Re-centrar IA
+                    </button>
+                </div>
+
+                <!-- Interruptor Fondo Blanco IA -->
+                <div class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border border-slate-200">
+                    <div>
+                        <p class="text-sm font-medium text-slate-800">Fondo Blanco Puro (IA)</p>
+                        <p class="text-xs text-slate-500">Elimina el fondo original automáticamente</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggle-bg" class="sr-only peer" checked>
+                        <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+
+                <!-- Suavizado de bordes -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                        <span>Suavizado de borde (Recorte)</span>
+                        <span id="val-feather">2 px</span>
+                    </div>
+                    <input type="range" id="slider-feather" min="0" max="8" step="1" value="2" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Zoom -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                        <span>Zoom / Acercamiento</span>
+                        <span id="val-zoom">100%</span>
+                    </div>
+                    <input type="range" id="slider-zoom" min="0.5" max="2.5" step="0.02" value="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Posición Vertical (Y) -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                        <span>Ajuste Vertical (Arriba / Abajo)</span>
+                        <span id="val-y">0</span>
+                    </div>
+                    <input type="range" id="slider-y" min="-300" max="300" step="2" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Posición Horizontal (X) -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                        <span>Ajuste Horizontal (Izq / Der)</span>
+                        <span id="val-x">0</span>
+                    </div>
+                    <input type="range" id="slider-x" min="-300" max="300" step="2" value="0" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- Guías visuales -->
+                <div class="flex items-center justify-between pt-2">
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+                        <input type="checkbox" id="toggle-guides" checked class="rounded text-blue-600">
+                        Mostrar guías biométricas (no salen al descargar)
+                    </label>
+                </div>
+            </div>
+
+            <!-- Paso 3: Descargar -->
+            <div id="download-panel" class="pt-2 border-t border-slate-100 space-y-2.5 opacity-50 pointer-events-none transition-opacity">
+                <button id="btn-download-single" class="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    Descargar Foto (3.5 × 4.5 cm)
+                </button>
+                <button id="btn-download-sheet" class="w-full py-2.5 px-4 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    Descargar Planilla para Imprimir (4 fotos en 10×15 cm)
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel Derecho: Vista Previa en Canvas -->
+        <div class="lg:col-span-7 bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Vista Previa Oficial</h2>
+                <span class="text-xs font-mono bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md border border-slate-200">
+                    413 × 531 px (3.5 × 4.5 cm @ 300 DPI)
+                </span>
+            </div>
+
+            <!-- Contenedor del Canvas con relación de aspecto exacta 3.5 : 4.5 -->
+            <div class="relative w-full max-w-[330px] aspect-[35/45] canvas-bg-grid rounded-xl border-2 border-slate-300 shadow-inner overflow-hidden flex items-center justify-center">
+                
+                <!-- Loader mientras procesa la IA -->
+                <div id="processing-overlay" class="hidden absolute inset-0 bg-white/85 backdrop-blur-sm z-20 flex flex-col items-center justify-center p-4 text-center">
+                    <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-3"></div>
+                    <p class="text-sm font-semibold text-slate-800">Analizando rostro y fondo con IA...</p>
+                    <p class="text-xs text-slate-500 mt-1">Centrando y aplicando fondo blanco</p>
+                </div>
+
+                <!-- Canvas principal de resolución real (413 x 531 px) -->
+                <canvas id="photo-canvas" width="413" height="531" class="w-full h-full object-contain cursor-move"></canvas>
+            </div>
+
+            <!-- Caja de mensajes / notificaciones -->
+            <div id="status-message" class="mt-4 w-full max-w-[330px] text-center text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                Sube una fotografía para que la IA detecte el rostro, lo centre automáticamente y coloque fondo blanco.
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * CONFIGURACIÓN DE DIMENSIONES OFICIALES
+         * 3.5 cm x 4.5 cm a 300 DPI (píxeles por pulgada):
+         * Ancho: (3.5 / 2.54) * 300 = 413.38 -> 413 px
+         * Alto:  (4.5 / 2.54) * 300 = 531.49 -> 531 px
+         */
+        const CANVAS_WIDTH = 413;
+        const CANVAS_HEIGHT = 531;
+
+        // Referencias al DOM
+        const canvas = document.getElementById('photo-canvas');
+        const ctx = canvas.getContext('2d');
+        const fileInput = document.getElementById('file-input');
+        const dropZone = document.getElementById('drop-zone');
+        const processingOverlay = document.getElementById('processing-overlay');
+        const aiStatusBadge = document.getElementById('ai-status-badge');
+        const statusMessage = document.getElementById('status-message');
+        const controlsPanel = document.getElementById('controls-panel');
+        const downloadPanel = document.getElementById('download-panel');
+
+        // Controles de ajuste
+        const toggleBg = document.getElementById('toggle-bg');
+        const sliderFeather = document.getElementById('slider-feather');
+        const sliderZoom = document.getElementById('slider-zoom');
+        const sliderY = document.getElementById('slider-y');
+        const sliderX = document.getElementById('slider-x');
+        const toggleGuides = document.getElementById('toggle-guides');
+        const btnAutoCenter = document.getElementById('btn-auto-center');
+        const btnDownloadSingle = document.getElementById('btn-download-single');
+        const btnDownloadSheet = document.getElementById('btn-download-sheet');
+
+        // Etiquetas de valores
+        const valFeather = document.getElementById('val-feather');
+        const valZoom = document.getElementById('val-zoom');
+        const valY = document.getElementById('val-y');
+        const valX = document.getElementById('val-x');
+
+        // Estado de la aplicación
+        let originalImage = null;
+        let personCutoutCanvas = document.createElement('canvas'); // Imagen con fondo removido
+        let segmentationMask = null;
+        let detectedFaceBox = null;
+
+        // Parámetros de transformación
+        let transform = {
+            scale: 1,
+            offsetX: 0,
+            offsetY: 0,
+            autoScale: 1,
+            autoX: 0,
+            autoY: 0
+        };
+
+        // Variables para arrastrar con ratón/táctil
+        let isDragging = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+
+        // Modelos de MediaPipe
+        let faceDetector = null;
+        let selfieSegmenter = null;
+        let modelsReady = { face: false, seg: false };
+
+        /**
+         * Inicializa los modelos de IA de MediaPipe
+         */
+        async function initAIModels() {
+            try {
+                // 1. Detector de Rostros
+                faceDetector = new FaceDetection({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/${file}`
+                });
+                faceDetector.setOptions({
+                    model: 'short',
+                    minDetectionConfidence: 0.5
+                });
+                faceDetector.onResults(onFaceResults);
+                await faceDetector.initialize();
+                modelsReady.face = true;
+
+                // 2. Segmentación de Persona (Eliminación de fondo)
+                selfieSegmenter = new SelfieSegmentation({
+                    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+                });
+                selfieSegmenter.setOptions({
+                    modelSelection: 1 // Modelo general de alta precisión
+                });
+                selfieSegmenter.onResults(onSegmentationResults);
+                await selfieSegmenter.initialize();
+                modelsReady.seg = true;
+
+                // Actualizar estado UI
+                aiStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800";
+                aiStatusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> IA Lista`;
+                drawPlaceholder();
+            } catch (error) {
+                console.error("Error cargando IA:", error);
+                aiStatusBadge.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800";
+                aiStatusBadge.textContent = "Error al cargar IA (revisa tu conexión)";
+            }
+        }
+
+        /**
+         * Dibuja un estado inicial limpio en el canvas
+         */
+        function drawPlaceholder() {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            drawBiometricGuides();
+        }
+
+        /**
+         * Callback cuando MediaPipe detecta el rostro
+         */
+        function onFaceResults(results) {
+            if (results.detections && results.detections.length > 0) {
+                // Tomar el rostro principal (el más grande)
+                detectedFaceBox = results.detections[0].boundingBox;
+            } else {
+                detectedFaceBox = null;
+            }
+        }
+
+        /**
+         * Callback cuando MediaPipe genera la máscara de la persona
+         */
+        function onSegmentationResults(results) {
+            segmentationMask = results.segmentationMask;
+            buildCutoutImage();
+        }
+
+        /**
+         * Construye la capa recortada de la persona usando la máscara de IA y suavizado
+         */
+        function buildCutoutImage() {
+            if (!originalImage) return;
+
+            const w = originalImage.naturalWidth;
+            const h = originalImage.naturalHeight;
+            personCutoutCanvas.width = w;
+            personCutoutCanvas.height = h;
+            const pCtx = personCutoutCanvas.getContext('2d');
+
+            pCtx.clearRect(0, 0, w, h);
+
+            if (segmentationMask) {
+                const feather = parseInt(sliderFeather.value, 10);
+                pCtx.save();
+                if (feather > 0) {
+                    pCtx.filter = `blur(${feather}px)`;
+                }
+                pCtx.drawImage(segmentationMask, 0, 0, w, h);
+                pCtx.restore();
+
+                // Mantener solo los píxeles donde está la persona
+                pCtx.globalCompositeOperation = 'source-in';
+                pCtx.drawImage(originalImage, 0, 0, w, h);
+                pCtx.globalCompositeOperation = 'source-over';
+            } else {
+                pCtx.drawImage(originalImage, 0, 0, w, h);
+            }
+        }
+
+        /**
+         * Calcula automáticamente el zoom y centrado ideal para licencia (3.5 x 4.5 cm)
+         * Estándar biométrico: la altura de la cabeza ocupa aprox. el 55%-65% del alto total
+         * y los ojos quedan ligeramente por encima de la mitad.
+         */
+        function calculateAutoCenter() {
+            if (!originalImage) return;
+
+            const imgW = originalImage.naturalWidth;
+            const imgH = originalImage.naturalHeight;
+
+            if (detectedFaceBox) {
+                // Coordenadas normalizadas del rostro a píxeles reales
+                const faceW = detectedFaceBox.width * imgW;
+                const faceH = detectedFaceBox.height * imgH;
+                const faceCenterX = detectedFaceBox.xCenter * imgW;
+                const faceCenterY = detectedFaceBox.yCenter * imgH;
+
+                // En una foto de 3.5 x 4.5 cm, el rostro (mentón a coronilla) debe medir ~2.7 - 3.0 cm (~320 px)
+                // El bounding box de MediaPipe cubre aprox de cejas/frente a mentón, así que ajustamos factor
+                const targetFaceHeightOnCanvas = CANVAS_HEIGHT * 0.48;
+                const computedScale = targetFaceHeightOnCanvas / faceH;
+
+                // Centrar horizontalmente en X = CANVAS_WIDTH / 2
+                // Ubicar el centro del rostro ligeramente arriba del centro vertical (46% desde arriba)
+                const targetCenterX = CANVAS_WIDTH * 0.5;
+                const targetCenterY = CANVAS_HEIGHT * 0.46;
+
+                transform.autoScale = computedScale;
+                transform.autoX = targetCenterX - (faceCenterX * computedScale);
+                transform.autoY = targetCenterY - (faceCenterY * computedScale);
+
+                showMessage("Rostro detectado y centrado automáticamente según norma 3.5 × 4.5 cm.", "success");
+            } else {
+                // Respaldo si no se detecta rostro: ajustar imagen para cubrir el lienzo
+                const scaleX = CANVAS_WIDTH / imgW;
+                const scaleY = CANVAS_HEIGHT / imgH;
+                const computedScale = Math.max(scaleX, scaleY);
+
+                transform.autoScale = computedScale;
+                transform.autoX = (CANVAS_WIDTH - imgW * computedScale) / 2;
+                transform.autoY = (CANVAS_HEIGHT - imgH * computedScale) / 2;
+
+                showMessage("No se detectó un rostro claro; puedes ajustarlo manualmente arrastrando la foto.", "warning");
+            }
+
+            // Reiniciar ajustes manuales relativos
+            sliderZoom.value = 1;
+            sliderX.value = 0;
+            sliderY.value = 0;
+            updateTransformFromSliders();
+        }
+
+        /**
+         * Actualiza los valores de transformación combinando el cálculo automático + ajustes manuales
+         */
+        function updateTransformFromSliders() {
+            const zoomMult = parseFloat(sliderZoom.value);
+            const manualX = parseFloat(sliderX.value);
+            const manualY = parseFloat(sliderY.value);
+
+            valZoom.textContent = `${Math.round(zoomMult * 100)}%`;
+            valX.textContent = `${manualX} px`;
+            valY.textContent = `${manualY} px`;
+
+            // Escalar respecto al centro del canvas para que el zoom sea natural
+            const centerX = CANVAS_WIDTH / 2;
+            const centerY = CANVAS_HEIGHT / 2;
+
+            const currentScale = transform.autoScale * zoomMult;
+            const baseRelX = transform.autoX - centerX;
+            const baseRelY = transform.autoY - centerY;
+
+            transform.scale = currentScale;
+            transform.offsetX = centerX + (baseRelX * zoomMult) + manualX;
+            transform.offsetY = centerY + (baseRelY * zoomMult) + manualY;
+
+            renderCanvas(true);
+        }
+
+        /**
+         * Renderiza el resultado final en el Canvas
+         * @param {boolean} includeGuides - Si debe dibujar las líneas guía encima
+         */
+        function renderCanvas(includeGuides = true) {
+            ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // 1. Fondo blanco puro obligatorio para licencia
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            if (originalImage) {
+                const sourceToDraw = toggleBg.checked ? personCutoutCanvas : originalImage;
+                const drawW = originalImage.naturalWidth * transform.scale;
+                const drawH = originalImage.naturalHeight * transform.scale;
+
+                ctx.save();
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(sourceToDraw, transform.offsetX, transform.offsetY, drawW, drawH);
+                ctx.restore();
+            }
+
+            // 2. Guías biométricas visuales (solo en pantalla, nunca en descarga)
+            if (includeGuides && toggleGuides.checked) {
+                drawBiometricGuides();
+            }
+        }
+
+        /**
+         * Dibuja un óvalo guía y línea de ojos para verificar proporciones oficiales
+         */
+        function drawBiometricGuides() {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([6, 4]);
+
+            // Óvalo guía para la cabeza (proporción 3.5 x 4.5 cm)
+            ctx.beginPath();
+            ctx.ellipse(
+                CANVAS_WIDTH / 2,
+                CANVAS_HEIGHT * 0.45,
+                CANVAS_WIDTH * 0.27,
+                CANVAS_HEIGHT * 0.33,
+                0, 0, Math.PI * 2
+            );
+            ctx.stroke();
+
+            // Línea horizontal sugerida para altura de ojos
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.5)';
+            ctx.beginPath();
+            ctx.moveTo(40, CANVAS_HEIGHT * 0.43);
+            ctx.lineTo(CANVAS_WIDTH - 40, CANVAS_HEIGHT * 0.43);
+            ctx.stroke();
+
+            // Línea central vertical
+            ctx.beginPath();
+            ctx.moveTo(CANVAS_WIDTH / 2, 20);
+            ctx.lineTo(CANVAS_WIDTH / 2, CANVAS_HEIGHT - 20);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        /**
+         * Procesa un archivo de imagen cargado por el usuario
+         */
+        async function handleImageFile(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showMessage("Por favor selecciona un archivo de imagen válido (JPG, PNG).", "error");
+                return;
+            }
+
+            processingOverlay.classList.remove('hidden');
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = async () => {
+                    originalImage = img;
+
+                    try {
+                        // Ejecutar detección facial y segmentación de fondo con IA
+                        if (modelsReady.face) await faceDetector.send({ image: originalImage });
+                        if (modelsReady.seg) await selfieSegmenter.send({ image: originalImage });
+
+                        calculateAutoCenter();
+
+                        // Habilitar controles
+                        controlsPanel.classList.remove('opacity-50', 'pointer-events-none');
+                        downloadPanel.classList.remove('opacity-50', 'pointer-events-none');
+                    } catch (err) {
+                        console.error("Error procesando imagen:", err);
+                        showMessage("Ocurrió un error al procesar la imagen con IA.", "error");
+                    } finally {
+                        processingOverlay.classList.add('hidden');
+                    }
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /**
+         * Muestra mensajes de estado estilizados
+         */
+        function showMessage(text, type = "info") {
+            statusMessage.textContent = text;
+            statusMessage.className = "mt-4 w-full max-w-[330px] text-center text-xs p-3 rounded-xl border ";
+            if (type === "success") {
+                statusMessage.className += "bg-emerald-50 text-emerald-700 border-emerald-200";
+            } else if (type === "warning") {
+                statusMessage.className += "bg-amber-50 text-amber-700 border-amber-200";
+            } else if (type === "error") {
+                statusMessage.className += "bg-red-50 text-red-700 border-red-200";
+            } else {
+                statusMessage.className += "bg-slate-50 text-slate-500 border-slate-200";
+            }
+        }
+
+        // --- EVENTOS DE INTERFAZ ---
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) handleImageFile(e.target.files[0]);
+        });
+
+        // Drag & Drop
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('bg-blue-50', 'border-blue-500');
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('bg-blue-50', 'border-blue-500');
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('bg-blue-50', 'border-blue-500');
+            if (e.dataTransfer.files.length > 0) handleImageFile(e.dataTransfer.files[0]);
+        });
+
+        // Sliders y controles
+        toggleBg.addEventListener('change', () => renderCanvas(true));
+        toggleGuides.addEventListener('change', () => renderCanvas(true));
+
+        sliderFeather.addEventListener('input', () => {
+            valFeather.textContent = `${sliderFeather.value} px`;
+            buildCutoutImage();
+            renderCanvas(true);
+        });
+
+        sliderZoom.addEventListener('input', updateTransformFromSliders);
+        sliderX.addEventListener('input', updateTransformFromSliders);
+        sliderY.addEventListener('input', updateTransformFromSliders);
+
+        btnAutoCenter.addEventListener('click', () => {
+            calculateAutoCenter();
+        });
+
+        // Arrastrar directamente sobre el canvas para ajuste fino (Mouse y Touch)
+        function startDrag(clientX, clientY) {
+            if (!originalImage) return;
+            isDragging = true;
+            dragStartX = clientX;
+            dragStartY = clientY;
+        }
+
+        function moveDrag(clientX, clientY) {
+            if (!isDragging) return;
+            const rect = canvas.getBoundingClientRect();
+            const scaleFactor = CANVAS_WIDTH / rect.width;
+
+            const dx = (clientX - dragStartX) * scaleFactor;
+            const dy = (clientY - dragStartY) * scaleFactor;
+
+            dragStartX = clientX;
+            dragStartY = clientY;
+
+            sliderX.value = Math.min(300, Math.max(-300, parseFloat(sliderX.value) + dx));
+            sliderY.value = Math.min(300, Math.max(-300, parseFloat(sliderY.value) + dy));
+            updateTransformFromSliders();
+        }
+
+        function endDrag() {
+            isDragging = false;
+        }
+
+        canvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+        window.addEventListener('mouseup', endDrag);
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                e.preventDefault();
+                startDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: false });
+        window.addEventListener('touchmove', (e) => {
+            if (isDragging && e.touches.length === 1) {
+                moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        });
+        window.addEventListener('touchend', endDrag);
+
+        // --- DESCARGAS ---
+
+        // 1. Descargar foto individual (3.5 x 4.5 cm exactos a 300 DPI)
+        btnDownloadSingle.addEventListener('click', () => {
+            if (!originalImage) return;
+            renderCanvas(false); // Dibujar sin guías
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.98);
+            renderCanvas(true); // Restaurar guías en pantalla
+
+            const link = document.createElement('a');
+            link.download = 'foto_licencia_3.5x4.5cm.jpg';
+            link.href = dataUrl;
+            link.click();
+        });
+
+        // 2. Descargar planilla tamaño postal 10x15 cm (4x6 pulgadas = 1200x1800 px @ 300 DPI) con 4 fotos listas para imprimir
+        btnDownloadSheet.addEventListener('click', () => {
+            if (!originalImage) return;
+            renderCanvas(false); // Limpiar guías
+
+            const sheetCanvas = document.createElement('canvas');
+            // 15 cm x 10 cm horizontal a 300 DPI -> 1772 x 1181 px
+            sheetCanvas.width = 1772;
+            sheetCanvas.height = 1181;
+            const sCtx = sheetCanvas.getContext('2d');
+
+            // Fondo blanco de papel fotográfico
+            sCtx.fillStyle = '#FFFFFF';
+            sCtx.fillRect(0, 0, sheetCanvas.width, sheetCanvas.height);
+
+            // Colocar 4 copias de 413 x 531 px en cuadrícula 2x2 con marcas de corte
+            const cols = 2;
+            const rows = 2;
+            const gapX = 60;
+            const gapY = 45;
+            const totalW = cols * CANVAS_WIDTH + (cols - 1) * gapX;
+            const totalH = rows * CANVAS_HEIGHT + (rows - 1) * gapY;
+            const startX = (sheetCanvas.width - totalW) / 2;
+            const startY = (sheetCanvas.height - totalH) / 2;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const x = startX + c * (CANVAS_WIDTH + gapX);
+                    const y = startY + r * (CANVAS_HEIGHT + gapY);
+
+                    sCtx.drawImage(canvas, x, y, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+                    // Borde gris muy sutil para facilitar el recorte con tijeras
+                    sCtx.strokeStyle = '#cbd5e1';
+                    sCtx.lineWidth = 2;
+                    sCtx.strokeRect(x, y, CANVAS_WIDTH, CANVAS_HEIGHT);
+                }
+            }
+
+            renderCanvas(true); // Restaurar guías
+
+            const link = document.createElement('a');
+            link.download = 'planilla_4_fotos_licencia_10x15cm.jpg';
+            link.href = sheetCanvas.toDataURL('image/jpeg', 0.98);
+            link.click();
+        });
+
+        // Iniciar modelos IA al cargar la página
+        window.onload = () => {
+            initAIModels();
+        };
+    </script>
+</body>
+</html>
