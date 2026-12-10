@@ -3,1454 +3,1681 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Análisis de Riesgos Potenciales en Maquinaria y Equipos</title>
+    <title>Control de Preuso y Fallas - Montacargas</title>
+    <!-- Tailwind CSS para diseño moderno y responsivo -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons para iconografía limpia -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF y jsPDF-AutoTable para generación de reportes PDF profesionales -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
     <style>
-        .step-content { display: none; }
-        .step-content.active { display: block; }
-        input[type="radio"]:checked + label { background-color: #3b82f6; color: white; border-color: #3b82f6; }
-        .photo-preview { max-width: 100%; height: auto; border-radius: 8px; margin-top: 10px; border: 1px solid #ddd; }
-        .required-label::after { content: " *"; color: #ef4444; font-weight: bold; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Animaciones suaves para notificaciones */
+        @keyframes slideIn {
+            from { transform: translateY(-100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-enter {
+            animation: slideIn 0.3s ease-out forwards;
+        }
+        /* Estilo para el lienzo de firma digital */
+        #signature-pad {
+            touch-action: none;
+            cursor: crosshair;
+        }
     </style>
 </head>
-<body class="bg-gray-50 min-h-screen font-sans pb-24">
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
-    <!-- Header -->
-    <header class="bg-blue-700 text-white p-4 sticky top-0 z-50 shadow-md">
-        <h1 class="text-xl font-bold text-center">Análisis de Riesgos Potenciales en Maquinaria y equipos KCM</h1>
-        <div id="progress-bar" class="w-full bg-blue-900 h-1 mt-3 rounded-full overflow-hidden">
-            <div id="progress-inner" class="bg-blue-300 h-full transition-all duration-300" style="width: 10%;"></div>
+    <!-- Contenedor de Notificaciones (Reemplazo seguro de alert/confirm) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal de Confirmación Personalizado -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-100 transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="p-2 bg-amber-100 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="modal-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
+            </div>
+            <p id="modal-message" class="text-slate-600 text-sm mb-6 leading-relaxed">¿Estás seguro de que deseas realizar esta acción?</p>
+            <div class="flex justify-end gap-3">
+                <button id="modal-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                    Cancelar
+                </button>
+                <button id="modal-confirm" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors">
+                    Confirmar
+                </button>
+            </div>
         </div>
-    </header>
+    </div>
 
-    <main class="max-w-md mx-auto p-4" id="app-container">
-        
-        <!-- Sección 0: DATOS GENERALES -->
-        <section id="step-0" class="step-content active bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">Datos Generales</h2>
-            
-            <div class="space-y-4">
+    <!-- Modal de Cierre por Mantenimiento Automotriz / Taller Mecánico -->
+    <div id="close-fault-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 my-8 transform transition-all">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-emerald-100 text-emerald-700 rounded-xl">
+                        <i data-lucide="wrench" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Cierre de Orden — Taller Mecánico</h3>
+                        <p id="close-modal-subtitle" class="text-xs text-slate-500">Montacargas # -- | OT: --</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeClosureModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="closure-form" class="space-y-4">
+                <input type="hidden" id="close-record-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="mech-name" class="block text-sm font-semibold text-slate-700 mb-1">
+                            Nombre del Técnico / Mecánico <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="mech-name" required placeholder="Nombre completo"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="mech-emp-id" class="block text-sm font-semibold text-slate-700 mb-1">
+                            Número de Trabajador <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="mech-emp-id" required placeholder="Ej. 45892"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
+                    </div>
+                </div>
+
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Responsable del Análisis</label>
-                    <input type="text" id="responsable" class="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    <label for="closure-notes" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Trabajo Realizado / Observaciones de Cierre
+                    </label>
+                    <textarea id="closure-notes" rows="2" placeholder="Describe brevemente la reparación efectuada..."
+                        class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none resize-none"></textarea>
+                </div>
+
+                <!-- Firma Digital -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-sm font-semibold text-slate-700">
+                            Firma Digital de Conformidad <span class="text-red-500">*</span>
+                        </label>
+                        <button type="button" onclick="clearSignature()" class="text-xs font-medium text-slate-500 hover:text-red-600 flex items-center gap-1">
+                            <i data-lucide="eraser" class="w-3.5 h-3.5"></i>
+                            Limpiar firma
+                        </button>
+                    </div>
+                    <div class="border-2 border-dashed border-slate-300 rounded-xl bg-slate-50 overflow-hidden relative">
+                        <canvas id="signature-pad" class="w-full h-36 block"></canvas>
+                        <span id="sig-placeholder" class="absolute inset-0 flex items-center justify-center text-xs text-slate-400 pointer-events-none select-none">
+                            Dibuja tu firma aquí con el dedo o ratón
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeClosureModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors flex items-center gap-2">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i>
+                        <span>Registrar Cierre Oficial</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Autenticación / Contraseña por Perfil -->
+    <div id="auth-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+            <div class="flex items-center gap-3 pb-4 mb-4 border-b border-slate-100">
+                <div class="p-2.5 bg-slate-900 text-amber-400 rounded-xl">
+                    <i data-lucide="lock" class="w-6 h-6"></i>
                 </div>
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Planta</label>
-                    <select id="planta" class="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500">
-                        <option>BAJÍO</option><option>ECATEPEC</option><option>MORELIA</option>
-                        <option>ORIZABA</option><option>RAMOS ARIZPE</option><option>TEXMELUCAN</option>
-                        <option>CUAUTITLÁN</option><option>EVENFLO</option><option>TLAXCALA</option>
-                        <option>CDM</option><option>CEDIS TEPOTZOTLÁN</option><option>CEDIS MONTERREY</option>
-                        <option>CEDIS GUADALAJARA</option><option>CEDIS CULIACÁN</option><option>SODISA</option>
-                        <option>OFICINAS BALMES</option><option>PROYECTOS MAYORES TISSUE</option><option>PROYECTOS MAYORES PERSONAL CARE</option>
+                    <h3 class="text-lg font-bold text-slate-900">Acceso por Perfil</h3>
+                    <p class="text-xs text-slate-500">Kimberly-Clark de México — Planta Bajío</p>
+                </div>
+            </div>
+
+            <form id="auth-form" class="space-y-4">
+                <div>
+                    <label for="auth-role-select" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                        Selecciona el Usuario / Perfil
+                    </label>
+                    <select id="auth-role-select"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-slate-800 outline-none">
+                        <option value="Supervisor">Supervisor de Área</option>
+                        <option value="Mantenimiento">Mantenimiento Automotriz (Taller)</option>
+                        <option value="Seguridad">Seguridad (EHS)</option>
                     </select>
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Nombre de la Máquina</label>
-                    <input type="text" id="maquina_nombre" class="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">ID de la Máquina</label>
-                    <input type="text" id="maquina_id" class="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Sección (process allocation)</label>
-                    <input type="text" id="seccion" class="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2 required-label">Condición de la Máquina</label>
-                    <div class="grid grid-cols-2 gap-2">
-                        <input type="radio" name="condicion" id="cond-nueva" value="Nueva" class="hidden sr-only" checked>
-                        <label for="cond-nueva" class="block text-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50 border-gray-300">Nueva</label>
-                        <input type="radio" name="condicion" id="cond-existente" value="Ya existente" class="hidden sr-only">
-                        <label for="cond-existente" class="block text-center p-3 border rounded-lg cursor-pointer hover:bg-gray-50 border-gray-300">Ya existente</label>
-                    </div>
-                </div>
-            </div>
-        </section>
 
-        <!-- Sección PREVIO A OPERACIÓN (Fase de Diseño) - Solo si es Nueva -->
-        <section id="step-preop" class="step-content bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">Previo a Operación (Diseño)</h2>
-            <p class="text-xs text-gray-500 mb-4 font-italic">Fase de Diseño y Antes de la puesta en marcha</p>
-            
-            <div class="space-y-4">
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Consideraciones de Peligro</label>
-                    <textarea id="preop_peligro" class="w-full mt-1 p-3 border rounded-lg" rows="2" placeholder="Ej. Acceso a zona de cuchillas..."></textarea>
+                    <label for="auth-password" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                        Contraseña de Acceso
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                            <i data-lucide="key-round" class="w-4 h-4"></i>
+                        </div>
+                        <input type="password" id="auth-password" required placeholder="Ingresa la contraseña del perfil"
+                            class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-800 outline-none">
+                    </div>
+                    <p id="auth-error-msg" class="hidden text-xs font-semibold text-red-600 mt-1.5">
+                        Contraseña incorrecta para el perfil seleccionado.
+                    </p>
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Definición del Escenario de Riesgo</label>
-                    <textarea id="preop_escenario" class="w-full mt-1 p-3 border rounded-lg" rows="2" placeholder="Ej. Atrapamiento durante ajuste manual..."></textarea>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Acciones de Control</label>
-                    <textarea id="preop_acciones" class="w-full mt-1 p-3 border rounded-lg" rows="2" placeholder="Ej. Guardas fijas con interlock..."></textarea>
-                </div>
-                <div class="pt-2">
-                    <button onclick="guardarPreOp()" class="w-full bg-blue-100 text-blue-700 p-2 rounded-lg text-sm font-bold border border-blue-200">
-                        + Añadir otro peligro de diseño
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" id="auth-cancel-btn" onclick="cancelRoleSwitch()" class="hidden px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                        Cancelar
                     </button>
-                    <div id="preop_count" class="text-center text-xs mt-2 text-gray-400">0 peligros guardados en esta phase</div>
+                    <button type="submit" class="w-full sm:w-auto flex-grow bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-5 rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2 text-sm">
+                        <i data-lucide="log-in" class="w-4 h-4"></i>
+                        <span>Ingresar al Sistema</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Refutación / Rechazo de Compostura por Seguridad (EHS) -->
+    <div id="refute-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-rose-200">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-rose-100 text-rose-700 rounded-xl">
+                        <i data-lucide="shield-alert" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Refutar Compostura — Seguridad (EHS)</h3>
+                        <p id="refute-modal-subtitle" class="text-xs text-slate-500">Montacargas # -- | OT: --</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeRefuteModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="refute-form" class="space-y-4">
+                <input type="hidden" id="refute-record-id">
+
+                <div>
+                    <label for="refute-inspector" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Inspector / Responsable Seguridad (EHS) <span class="text-red-500">*</span>
+                    </label>
+                    <input type="text" id="refute-inspector" required placeholder="Nombre o clave de inspector EHS"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none">
+                </div>
+
+                <div>
+                    <label for="refute-reason" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Motivo de Refutación / Evidencia en Verificación <span class="text-red-500">*</span>
+                    </label>
+                    <textarea id="refute-reason" rows="3" required placeholder="Describe por qué se rechaza la reparación (ej. Persiste fuga hidráulica, freno de estacionamiento sin ajuste, etc.)..."
+                        class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-rose-500 focus:border-rose-500 outline-none resize-none"></textarea>
+                </div>
+
+                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                    Al refutar la compostura, la orden volverá a estatus <strong>REFUTADA / PENDIENTE</strong> y se notificará a Taller Mecánico para una nueva intervención y cierre firmado.
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeRefuteModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 shadow-sm transition-colors flex items-center gap-2">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>Refutar y Devolver a Taller</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Barra Superior -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+                <!-- Logo Fiel Kimberly-Clark -->
+                <div class="bg-[#f5f5f5] p-1.5 rounded-xl shadow-inner shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 200 200" class="w-10 h-10">
+                        <defs>
+                            <radialGradient id="topBlueGrad" cx="50%" cy="20%" r="70%">
+                                <stop offset="0%" stop-color="#14349c"/>
+                                <stop offset="100%" stop-color="#05136b"/>
+                            </radialGradient>
+                        </defs>
+                        <path d="M 88,16 C 65,24 44,39 24,54 L 54,71 C 61,65 69,60 77,57 C 72,49 71,38 75,28 C 78,22 83,18 88,16 Z" fill="url(#topBlueGrad)"/>
+                        <path d="M 112,16 C 135,24 156,39 176,54 L 146,71 C 139,65 131,60 123,57 C 128,49 129,38 125,28 C 122,22 117,18 112,16 Z" fill="url(#topBlueGrad)"/>
+                        <circle cx="100" cy="35" r="20" fill="#061673"/>
+                        <path d="M 24,54 L 54,71 L 54,104 C 45,103 36,106 30,113 C 25,118 23,124 23,131 C 22,105 23,79 24,54 Z" fill="#0d8ec7"/>
+                        <path d="M 41,155 C 49,158 59,156 66,149 L 100,168 L 100,192 C 77,180 57,168 41,155 Z" fill="#0d8ec7"/>
+                        <circle cx="48" cy="132" r="20" fill="#0d8ec7"/>
+                        <path d="M 176,54 L 146,71 L 146,104 C 155,103 164,106 170,113 C 175,118 177,124 177,131 C 178,105 177,79 176,54 Z" fill="#094b8c"/>
+                        <path d="M 159,155 C 151,158 141,156 134,149 L 100,168 L 100,192 C 123,180 143,168 159,155 Z" fill="#094b8c"/>
+                        <circle cx="152" cy="132" r="20" fill="#094b8c"/>
+                        <circle cx="100" cy="100" r="30.5" fill="none" stroke="#537cb3" stroke-width="3.2"/>
+                        <path d="M 94.5,77 H 105.5 V 95 C 107.5,87 113.5,83 125.5,83 V 91.5 C 117.5,91.5 113.5,94.5 113.5,100 C 113.5,105.5 117.5,108.5 125.5,108.5 V 117 C 113.5,117 107.5,113 105.5,105 V 123 H 94.5 V 105 C 92.5,113 86.5,117 74.5,117 V 108.5 C 82.5,108.5 86.5,105.5 86.5,100 C 86.5,94.5 82.5,91.5 74.5,91.5 V 83 C 86.5,83 92.5,87 94.5,95 Z" fill="#f5f5f5" stroke="#537cb3" stroke-width="3" stroke-linejoin="miter"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Kimberly-Clark de México</h1>
+                        <span class="px-2 py-0.5 text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30 rounded-md">Planta Bajío</span>
+                        <span id="cloud-status-badge" class="px-2 py-0.5 text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 rounded-md inline-flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+                            Conectando nube...
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">Gestión de Preusos &bull; Flujo de Órdenes de Trabajo</p>
+                </div>
+            </div>
+
+            <!-- Selector de Perfil / Usuario Activo y Exportación PDF -->
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <div class="flex items-center justify-between gap-2 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="shield-user" class="w-4 h-4 text-sky-400 shrink-0"></i>
+                        <span class="text-xs text-slate-400">Sesión:</span>
+                        <span id="current-role-label" class="text-xs sm:text-sm font-bold text-white">Sin autenticar</span>
+                    </div>
+                    <button type="button" onclick="openAuthModal(true)"
+                        class="ml-2 px-2.5 py-1 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-sky-300 rounded-lg transition-colors flex items-center gap-1">
+                        <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                        <span>Cambiar</span>
+                    </button>
+                </div>
+
+                <div class="flex items-stretch gap-2">
+                    <select id="pdf-export-filter" aria-label="Filtro de descarga PDF"
+                        class="bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
+                        <option value="ALL">PDF: Historial Completo</option>
+                        <option value="OPEN">PDF: Solo Abiertas</option>
+                        <option value="CLOSED">PDF: Solo Cerradas</option>
+                    </select>
+                    <button onclick="exportToPDF()" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all text-sm whitespace-nowrap">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        <span>Descargar PDF</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra de Navegación por Pestañas -->
+        <nav class="bg-slate-950/60 border-t border-slate-800">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-2 overflow-x-auto">
+                <button type="button" id="tab-btn-register" onclick="switchTab('register')"
+                    class="tab-btn flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-amber-400 text-white transition-all whitespace-nowrap">
+                    <i data-lucide="file-plus-2" class="w-4 h-4 text-amber-400"></i>
+                    <span>Nuevo Registro (Preuso / OT)</span>
+                </button>
+                <button type="button" id="tab-btn-history" onclick="switchTab('history')"
+                    class="tab-btn flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition-all whitespace-nowrap">
+                    <i data-lucide="history" class="w-4 h-4"></i>
+                    <span>Historial y Cierre de Órdenes</span>
+                    <span id="tab-badge-pending" class="ml-1 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-slate-950">0</span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- Banner Informativo del Perfil Activo -->
+        <div id="role-banner" class="mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/90 border-blue-200 text-blue-950">
+            <div class="flex items-center gap-3">
+                <div class="p-2 bg-white rounded-xl shadow-sm">
+                    <i data-lucide="info" class="w-5 h-5 text-slate-700"></i>
+                </div>
+                <div>
+                    <p id="role-banner-title" class="text-sm font-bold">Perfil: Supervisor de Área</p>
+                    <p id="role-banner-desc" class="text-xs opacity-85">Registra fallas detectadas en el preuso y asigna el Número de Orden de Trabajo (OT) para Taller Mecánico.</p>
+                </div>
+            </div>
+            <span id="role-badge-pill" class="text-xs font-semibold px-3 py-1 rounded-full bg-white/90 border border-slate-200 self-start sm:self-auto">
+                Permiso: Crear Reportes y OT
+            </span>
+        </div>
+
+        <!-- Tarjetas de Resumen / Indicadores -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Órdenes</p>
+                    <p id="stat-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+                </div>
+                <div class="p-2.5 bg-slate-100 text-slate-600 rounded-xl">
+                    <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-amber-600 uppercase tracking-wider">Abiertas / Taller</p>
+                    <p id="stat-pending" class="text-2xl font-bold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="p-2.5 bg-amber-50 text-amber-600 rounded-xl">
+                    <i data-lucide="wrench" class="w-5 h-5"></i>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-emerald-600 uppercase tracking-wider">Cerradas (Firmadas)</p>
+                    <p id="stat-closed" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+                </div>
+                <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-red-600 uppercase tracking-wider">Críticas (Paro)</p>
+                    <p id="stat-critical" class="text-2xl font-bold text-red-600 mt-1">0</p>
+                </div>
+                <div class="p-2.5 bg-red-50 text-red-600 rounded-xl">
+                    <i data-lucide="alert-octagon" class="w-5 h-5"></i>
                 </div>
             </div>
         </section>
 
-        <!-- PASO 1: DEFINICIÓN ESCENARIO (DINÁMICO) -->
-        <section id="step-1" class="step-content bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">Paso 1- Identificación de Peligros sin protecciones</h2>
-            
-            <div class="space-y-4">
-                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 space-y-3">
-                    <h3 class="text-xs font-bold text-blue-800 uppercase tracking-wider">Añadir Peligro</h3>
-                    
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">Categoría de Peligro</label>
-                        <select id="categoria_peligro" class="w-full mt-1 p-2 text-sm border rounded bg-white">
-                            <option>Puntos de Atrapamiento/Nips</option>
-                            <option>Superficies Calientes/Frías</option>
-                            <option>Superficies Filosas y Cuchillas</option>
-                            <option>Espacios Limitados / Reducidos</option>
-                            <option>Ruido & Vibraciones</option>
-                            <option>Aislamiento y Disipación de Energía</option>
-                            <option>Peligros Eléctricos</option>
-                            <option>Paros y restablecimiento</option>
-                            <option>Radiación</option>
-                            <option>Químicos</option>
-                            <option>Electricidad estática</option>
-                            <option>Cargas suspendidas</option>
-                        </select>
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 1: NUEVO REGISTRO                                  -->
+        <!-- ========================================================= -->
+        <section id="view-register" class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
+            <div class="flex items-center justify-between pb-4 mb-6 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-amber-100 text-amber-700 rounded-xl">
+                        <i data-lucide="file-plus-2" class="w-6 h-6"></i>
                     </div>
                     <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">Escenario de riesgo (Descripción)</label>
-                        <textarea id="escenario_desc" class="w-full mt-1 p-2 text-sm border rounded bg-white" rows="2" placeholder="Escribe el escenario de riesgo..."></textarea>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900">Nuevo Reporte de Preuso</h2>
+                        <p class="text-xs text-slate-500">Completa los datos de la unidad y asigna el número de Orden de Trabajo</p>
                     </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 font-bold required-label">Severidad (S)</label>
-                            <select id="severidad" class="w-full mt-1 p-2 text-xs border rounded bg-white">
-                                <option value="15">Fatalidad</option>
-                                <option value="10">Mayor Irreversible severo</option>
-                                <option value="6">Mayor Irreversible</option>
-                                <option value="4">Menor Irreversible</option>
-                                <option value="2">Mayor Reversible</option>
-                                <option value="0.5">Menor Reversible</option>
-                                <option value="0.1">Bajo</option>
+                </div>
+            </div>
+
+            <form id="fault-form" class="space-y-5">
+                <!-- Fila 1: Número de Montacargas, Número de Orden de Trabajo (OT) y Área -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="forklift-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            No. Montacargas <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="hash" class="w-4 h-4"></i>
+                            </div>
+                            <input type="text" id="forklift-id" required placeholder="Ej. MC-01"
+                                class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all uppercase font-semibold">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="work-order-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            No. Orden de Trabajo (OT) <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                            </div>
+                            <input type="text" id="work-order-id" required placeholder="Ej. OT-2026-084"
+                                class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all uppercase font-semibold">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="warehouse-area" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Área / Almacén <span class="text-red-500">*</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                <i data-lucide="warehouse" class="w-4 h-4"></i>
+                            </div>
+                            <select id="warehouse-area" required
+                                class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                                <option value="" disabled selected>Selecciona un área...</option>
+                                <option value="PT Producto terminado">PT Producto terminado</option>
+                                <option value="Almacén wadding">Almacén wadding</option>
+                                <option value="Materias Primas">Materias Primas</option>
+                                <option value="Conversión de higiénicos">Conversión de higiénicos</option>
+                                <option value="Mantenimiento">Mantenimiento</option>
                             </select>
                         </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 font-bold required-label">Probabilidad (P)</label>
-                            <select id="probabilidad" class="w-full mt-1 p-2 text-xs border rounded bg-white">
-                                <option value="15">100% Posibilidad de Lesión</option>
-                                <option value="8">60% Posibilidad de Lesión</option>
-                                <option value="2">25% Posibilidad de Lesión</option>
-                                <option value="0.033">Casi imposible</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 font-bold required-label">Frecuencia (F)</label>
-                            <select id="frecuencia" class="w-full mt-1 p-2 text-xs border rounded bg-white">
-                                <option value="0.5">Anual</option>
-                                <option value="1">Mensual</option>
-                                <option value="1.5">Semanal</option>
-                                <option value="2.5">Diario</option>
-                                <option value="4">Cada hora</option>
-                                <option value="5">Constantemente</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 font-bold required-label">Personas Expuestas (N)</label>
-                            <select id="personas_expuestas" class="w-full mt-1 p-2 text-xs border rounded bg-white">
-                                <option value="2">1 a 2 Personas</option>
-                                <option value="7">3 a 7 Personas</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <button type="button" onclick="agregarPeligroP1()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-2 rounded text-sm font-bold transition">
-                        ➕ Añadir Peligro a la Lista
-                    </button>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2 required-label">Peligros registrados para evaluación</label>
-                    <div id="peligros_p1_list_container" class="space-y-2 max-h-64 overflow-y-auto">
-                        <p class="text-xs text-gray-400 italic text-center py-2">No se han registrado peligros aún. Añade al menos uno para continuar.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- PASO 2: PROTECCIÓN ACTUAL -->
-        <section id="step-2" class="step-content bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">Paso 2: Evaluación de Protección Actual</h2>
-            
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 required-label">Estado actual de las Guardas y Dispositivos de Seguridad</label>
-                    <textarea id="guardas_desc" class="w-full mt-1 p-3 border rounded-lg" rows="3"></textarea>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2 font-bold text-red-600 required-label">Escenario actual (Regla de Oro):</label>
-                    <div class="space-y-2">
-                        <div class="flex items-start p-3 border rounded-lg bg-red-50 cursor-pointer">
-                            <input type="radio" name="regla_oro" value="sin_guardas" id="r1" class="mt-1" checked>
-                            <label for="r1" class="ml-2 text-xs font-semibold text-gray-800">No hay guardas ni dispositivos instalados en la maquinaria o equipo. No hay protecciones para el peligro.</label>
-                        </div>
-                        <div class="flex items-start p-3 border rounded-lg bg-yellow-50 cursor-pointer">
-                            <input type="radio" name="regla_oro" value="no_cumple_kc" id="r2" class="mt-1">
-                            <label for="r2" class="ml-2 text-xs font-semibold text-gray-800">Existen guardas y dispositivos instalados pero no cumplen con los estándares. El acceso al peligro sigue siendo posible.</label>
-                        </div>
-                        <div class="flex items-start p-3 border rounded-lg bg-green-50 cursor-pointer">
-                            <input type="radio" name="regla_oro" value="cumple_kc" id="r3" class="mt-1">
-                            <label for="r3" class="ml-2 text-xs font-semibold text-gray-800">Las guardas y dispositivos instalados cumplen con los estándares. El acceso al peligro está obstruido por completo.</label>
-                        </div>
                     </div>
                 </div>
 
-                <div class="bg-gray-100 p-4 rounded-lg">
-                    <label class="block text-sm font-medium text-gray-700 mb-2 required-label">Evidencia Fotográfica (Sube o captura una foto)</label>
-                    <input type="file" id="foto_peligro" accept="image/*" capture="environment" class="hidden">
-                    <button type="button" onclick="document.getElementById('foto_peligro').click()" class="w-full bg-blue-600 text-white p-3 rounded-lg flex items-center justify-center gap-2 font-bold shadow-sm">
-                        📸 Capturar Foto
-                    </button>
-                    <div id="preview-container"></div>
-                </div>
-            </div>
-        </section>
-
-        <!-- PASO 3: CONTROLES ADMINISTRATIVOS -->
-        <section id="step-3" class="step-content bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">Paso 3: Reducción de Riesgo Residual por Controles Administrativos</h2>
-            
-            <div class="space-y-4">
-                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 space-y-3">
-                    <h3 class="text-xs font-bold text-blue-800 uppercase tracking-wider">Añadir Control</h3>
-                    
+                <!-- Fila 2: Supervisor que reporta, Operador y Turno -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-xs font-medium text-gray-700">Tipo de Control</label>
-                        <select id="ctrl_tipo" class="w-full mt-1 p-2 text-sm border rounded bg-white">
-                            <option value="Programa de Mantenimiento Predictivo-Preventivo-Correctivo">Programa de Mantenimiento Predictivo-Preventivo-Correctivo</option>
-                            <option value="Inspecciones Planeadas">Inspecciones Planeadas</option>
-                            <option value="Capacitación en Riesgos de Maquinaria y Dispositivos de Seguridad">Capacitación en Riesgos de Maquinaria y Dispositivos de Seguridad</option>
-                            <option value="Señalética y Advertencias de Riesgo">Señalética y Advertencias de Riesgo</option>
-                            <option value="Procedimientos de Operación Estándar (Operación y Mantenimiento)">Procedimientos de Operación Estándar (Operación y Mantenimiento)</option>
-                            <option value="Uso de Protección Personal conforme a riesgos">Uso de Protección Personal conforme a riesgos</option>
-                            <option value="Control Control y Bloqueo de Energías Peligrosas">Control y Bloqueo de Energías Peligrosas</option>
+                        <label for="supervisor-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Supervisor / Quien Reporta <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="supervisor-name" required placeholder="Nombre del supervisor"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                    </div>
+
+                    <div>
+                        <label for="operator-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Operador (Opcional)
+                        </label>
+                        <input type="text" id="operator-name" placeholder="Nombre del operador"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                    </div>
+
+                    <div>
+                        <label for="shift" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Turno
+                        </label>
+                        <select id="shift"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                            <option value="Turno 1 (Mañana)">Turno 1 (Mañana)</option>
+                            <option value="Turno 2 (Tarde)">Turno 2 (Tarde)</option>
+                            <option value="Turno 3 (Noche)">Turno 3 (Noche)</option>
                         </select>
                     </div>
-
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">Descripción del Control</label>
-                        <textarea id="ctrl_descripcion" class="w-full mt-1 p-2 text-sm border rounded bg-white" rows="2" placeholder="Describa el entrenamiento, procedimiento o control..."></textarea>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 required-label">Implementación (%)</label>
-                            <input type="number" id="ctrl_porcentaje" min="0" max="100" class="w-full mt-1 p-2 text-sm border rounded bg-white" placeholder="Ej. 75">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 required-label">Fecha Límite/Cumplimiento</label>
-                            <input type="date" id="ctrl_fecha" class="w-full mt-1 p-2 text-sm border rounded bg-white">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">Responsable de Implementación</label>
-                        <input type="text" id="ctrl_responsable" class="w-full mt-1 p-2 text-sm border rounded bg-white" placeholder="Nombre del responsable">
-                    </div>
-
-                    <button type="button" onclick="agregarControlAdmin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-2 rounded text-sm font-bold transition">
-                        ➕ Añadir Control a la Lista
-                    </button>
                 </div>
 
-                <div class="bg-amber-50 p-4 rounded-lg border border-amber-200 space-y-3">
-                    <h3 class="text-xs font-bold text-amber-800 uppercase tracking-wider">Medidas adicionales para contener el riesgo</h3>
-                    
-                    <div>
-                        <label class="block text-xs font-medium text-amber-900">Descripción de medida adicional</label>
-                        <textarea id="ctrl_adicional_desc" class="w-full mt-1 p-2 text-sm border rounded bg-white" rows="2" placeholder="Describa la medida provisoria o adicional para contener el riesgo..."></textarea>
-                    </div>
-
-                    <button type="button" onclick="agregarMedidaAdicional()" class="w-full bg-amber-600 hover:bg-amber-700 text-white p-2 rounded text-sm font-bold transition">
-                        ➕ Añadir Medida Adicional
-                    </button>
-                </div>
-
+                <!-- Fila 3: Nivel de Severidad -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2 required-label">Controles y Medidas registradas para este Escenario</label>
-                    <div id="controles_list_container" class="space-y-2 max-h-64 overflow-y-auto">
-                        <p class="text-xs text-gray-400 italic text-center py-2">No se han registrado controles para este escenario aún.</p>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                        Nivel de Prioridad / Severidad
+                    </label>
+                    <div class="grid grid-cols-3 gap-3">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="severity" value="Observación" class="peer sr-only" checked>
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700 transition-all">
+                                Observación
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="severity" value="Media" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-700 transition-all">
+                                Falla Media
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="severity" value="Crítica" class="peer sr-only">
+                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-red-50 peer-checked:border-red-500 peer-checked:text-red-700 transition-all">
+                                Crítica (Paro)
+                            </div>
+                        </label>
                     </div>
                 </div>
 
-                <div class="bg-blue-50 p-4 rounded-lg border border-blue-200 space-y-3 mt-4">
-                    <label class="block text-sm font-bold text-blue-900 mb-1 required-label">¿Es factible la implementación de una solución de ingeniería conforme a los estándares de protección de maquinaria?</label>
-                    <div class="space-y-2">
-                        <div class="flex items-start">
-                            <input type="radio" name="factibilidad_ing" value="si" id="fact_si" class="mt-1" checked onchange="handleFactibilidadChange()">
-                            <label for="fact_si" class="ml-2 text-xs font-semibold text-gray-700">
-                                Es factible la implementación de una solución de ingeniería estándar. <span class="text-green-600 font-bold">(R4 optimizado mediante ingeniería) (Habilita Paso 4)</span>
-                            </label>
-                        </div>
-                        <div class="flex items-start">
-                            <input type="radio" name="factibilidad_ing" value="no" id="fact_no" class="mt-1" onchange="handleFactibilidadChange()">
-                            <label for="fact_no" class="ml-2 text-xs font-semibold text-gray-700">
-                                No es factible una solución de ingeniería estándar. El control final recae de forma exclusiva en la eficacia administrativa. <span class="text-red-600 font-bold">(Oculta Paso 4)</span>
-                            </label>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- PASO 4: SOLUCIÓN DE INGENIERÍA -->
-        <section id="step-4" class="step-content bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">Paso 4: Reducción de Riesgo por Controles de Ingeniería</h2>
-            
-            <div class="space-y-4">
-                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 space-y-3">
-                    <h3 class="text-xs font-bold text-blue-800 uppercase tracking-wider">Añadir Solución de Ingeniería</h3>
-                    
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">Solución de Diseño Ideal</label>
-                        <textarea id="p4_solucion_desc" class="w-full mt-1 p-2 text-sm border rounded bg-white" rows="3" placeholder="Especificar guardas físicas, sensores, interlocks, etc."></textarea>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">¿Esta solución de ingeniería eliminará/mitigará el peligro?</label>
-                        <select id="p4_mitiga" class="w-full mt-1 p-2 text-sm border rounded bg-white">
-                            <option value="Si">Si</option>
-                            <option value="No">No</option>
-                        </select>
-                    </div>
-
-                    <button type="button" onclick="agregarSolucionIng()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-2 rounded text-sm font-bold transition">
-                        ➕ Añadir Solución a la Lista
-                    </button>
-                </div>
-
+                <!-- Fila 4: Descripción -->
                 <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-2 required-label">Soluciones de Ingeniería registradas para este Escenario</label>
-                    <div id="soluciones_list_container" class="space-y-2 max-h-64 overflow-y-auto">
-                        <p class="text-xs text-gray-400 italic text-center py-2">No se han registrado soluciones de ingeniería para este escenario aún.</p>
+                    <label for="fault-desc" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                        Falla u Observación Detectada <span class="text-red-500">*</span>
+                    </label>
+                    <textarea id="fault-desc" rows="4" required placeholder="Describe detalladamente la falla mecánica, hidráulica, eléctrica, nivel de fluidos o daño físico detectado durante el checklist de preuso..."
+                        class="w-full p-3.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all resize-none"></textarea>
+                </div>
+
+                <!-- Botón Guardar -->
+                <div class="pt-2 flex flex-col sm:flex-row gap-3">
+                    <button type="submit"
+                        class="flex-grow bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-semibold py-3.5 px-6 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm">
+                        <i data-lucide="send" class="w-4 h-4"></i>
+                        <span>Registrar y Enviar a Taller Mecánico</span>
+                    </button>
+                    <button type="button" onclick="switchTab('history')"
+                        class="sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3.5 px-5 rounded-xl transition-all flex items-center justify-center gap-2 text-sm">
+                        <span>Ver Historial</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 2: HISTORIAL Y CIERRE POR MANTENIMIENTO           -->
+        <!-- ========================================================= -->
+        <section id="view-history" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-slate-100 text-slate-700 rounded-xl">
+                        <i data-lucide="folder-kanban" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900">Historial de Reportes y Órdenes de Trabajo</h2>
+                        <p class="text-xs text-slate-500">Consulta el estatus de recepción en taller mecánico y cierres firmados</p>
                     </div>
                 </div>
+
+                <button onclick="confirmClearAll()" id="btn-clear-all" class="hidden text-xs font-medium text-red-600 hover:text-red-700 hover:bg-red-50 px-3 py-2 rounded-xl transition-colors self-start sm:self-auto flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>Vaciar Historial</span>
+                </button>
+            </div>
+
+            <!-- Barra de Búsqueda y Filtros Avanzados -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-6">
+                <div class="sm:col-span-6 relative">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i data-lucide="search" class="w-4 h-4"></i>
+                    </div>
+                    <input type="text" id="search-input" placeholder="Buscar por # montacargas, OT, área, falla o supervisor..."
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition-all">
+                </div>
+                <div class="sm:col-span-3">
+                    <select id="filter-status"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition-all">
+                        <option value="ALL">Todos los estatus</option>
+                        <option value="Pendiente">Abiertas / En Taller</option>
+                        <option value="Refutado">Refutadas por Seguridad (EHS)</option>
+                        <option value="Cerrado">Cerrados (Con Firma)</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-3">
+                    <select id="filter-severity"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition-all">
+                        <option value="ALL">Todas las prioridades</option>
+                        <option value="Crítica">Solo Críticas</option>
+                        <option value="Media">Falla Media</option>
+                        <option value="Observación">Observaciones</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Lista de Registros -->
+            <div id="records-list" class="space-y-4">
+                <!-- Los registros se renderizan dinámicamente aquí -->
+            </div>
+
+            <!-- Estado Vacío -->
+            <div id="empty-state" class="py-14 text-center flex flex-col items-center justify-center">
+                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mb-3">
+                    <i data-lucide="clipboard-check" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-base font-semibold text-slate-800">No se encontraron registros</h3>
+                <p class="text-sm text-slate-500 max-w-sm mt-1">
+                    No hay reportes que coincidan con los filtros actuales o aún no se han capturado fallas en la pestaña "Nuevo Registro".
+                </p>
             </div>
         </section>
 
-        <!-- PASO 5: MEDIDAS DISEÑO IDEAL -->
-        <section id="step-5" class="step-content bg-white p-6 rounded-xl shadow-sm border border-gray-200">
-            <h2 class="text-lg font-bold mb-4 text-blue-800 border-b pb-2">Paso 5: Medidas a implementar para cumplir con la solución de Diseño Ideal</h2>
-            
-            <div class="space-y-4">
-                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200 space-y-3">
-                    <h3 class="text-xs font-bold text-blue-800 uppercase tracking-wider">Añadir Medida de Diseño Ideal</h3>
-                    
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">Descripción de la Medida</label>
-                        <textarea id="p5_desc" class="w-full mt-1 p-2 text-sm border rounded bg-white" rows="2" placeholder="Describa la medida física o de diseño ideal a implementar..."></textarea>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-2">
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 required-label">Inversión Estimada (MXN $)</label>
-                            <input type="number" id="p5_inversion" class="w-full mt-1 p-2 text-sm border rounded bg-white" placeholder="Ej. 12500">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 required-label">Fecha de Implementación</label>
-                            <input type="date" id="p5_fecha" class="w-full mt-1 p-2 text-sm border rounded bg-white">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-medium text-gray-700 required-label">Estatus</label>
-                        <select id="p5_estatus" class="w-full mt-1 p-2 text-sm border rounded bg-white">
-                            <option value="Pendiente">Pendiente</option>
-                            <option value="Cerrada">Cerrada</option>
-                        </select>
-                    </div>
-
-                    <button type="button" onclick="agregarMedidaDiseno()" class="w-full bg-blue-600 hover:bg-blue-700 text-white p-2 rounded text-sm font-bold transition">
-                        ➕ Añadir Medida de Diseño a la Lista
-                    </button>
-                </div>
-
-                <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-2 required-label">Medidas de Diseño registradas para este Escenario</label>
-                    <div id="medidas_diseno_list_container" class="space-y-2 max-h-40 overflow-y-auto">
-                        <p class="text-xs text-gray-400 italic text-center py-2">No se han registrado medidas de diseño ideal para este escenario aún.</p>
-                    </div>
-                </div>
-
-                <!-- Resumen interactivo de progresión -->
-                <div class="border-t pt-4 mt-6">
-                    <h3 class="text-sm font-bold text-gray-800 mb-3 flex items-center gap-1">
-                        📊 Resumen de Mitigación Multistep
-                    </h3>
-                    <div class="grid grid-cols-2 gap-2 mb-4">
-                        <div class="bg-gray-100 p-3 rounded-lg text-center">
-                            <p class="text-[10px] text-gray-500 font-bold uppercase">Escenarios Totales</p>
-                            <p id="dash_total_escenarios" class="text-xl font-black text-blue-700">0</p>
-                        </div>
-                        <div class="bg-gray-100 p-3 rounded-lg text-center">
-                            <p class="text-[10px] text-gray-500 font-bold uppercase">Inversión Diseño Ideal</p>
-                            <p id="dash_total_inversion" class="text-lg font-black text-green-700">$0.00</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-2 space-y-4">
-                    <button onclick="guardarYContinuar()" class="w-full bg-green-600 text-white p-4 rounded-xl font-bold flex items-center justify-center gap-2 shadow-lg hover:bg-green-700 transition-colors">
-                        ➕ Guardar y Añadir otro Peligro
-                    </button>
-                    <button id="btn-descarga" onclick="finalizarYDescargar()" class="w-full bg-blue-800 text-white p-4 rounded-xl font-bold shadow-xl hover:bg-blue-900 transition-colors">
-                        📄 Finalizar y Generar PDF
-                    </button>
-                </div>
-            </div>
-        </section>
     </main>
 
-    <!-- Footer Navegación -->
-    <nav class="fixed bottom-0 w-full bg-white border-t p-4 flex justify-between items-center z-50 shadow-lg">
-        <button id="btn-prev" onclick="changeStep(-1)" class="px-6 py-2 bg-gray-200 rounded-lg font-medium text-gray-700">Anterior</button>
-        <div class="text-gray-400 text-xs font-bold" id="step-label">Cargando...</div>
-        <button id="btn-next" onclick="changeStep(1)" class="px-6 py-2 bg-blue-600 rounded-lg font-medium text-white shadow-md">Siguiente</button>
-    </nav>
+    <!-- Pie de Página -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p>Kimberly-Clark de México — Planta Bajío &bull; Control de Preuso y Taller Mecánico</p>
+            <p>Departamento de Seguridad (EHS)</p>
+        </div>
+    </footer>
 
-    <script>
-        let currentStep = 0;
-        let flowSteps = ["step-0", "step-1", "step-2", "step-3", "step-4", "step-5"];
-        let peligros = [];
-        let peligrosPreOp = []; 
-        let currentPeligrosP1 = []; 
-        let currentControlesAdmin = []; 
-        let currentSolucionesIng = []; 
-        let currentMedidasDiseno = []; 
-        let currentPhoto = null; 
+    <script type="module">
+        // ==========================================
+        // CONEXIÓN EN TIEMPO REAL CON FIREBASE FIRESTORE
+        // ==========================================
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getFirestore,
+            collection,
+            doc,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        document.getElementById('foto_peligro').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = (ev) => {
-                    const dataUrl = ev.target.result;
-                    const img = new Image();
-                    img.onload = () => {
-                        currentPhoto = {
-                            src: dataUrl,
-                            width: img.naturalWidth,
-                            height: img.naturalHeight,
-                            aspect: img.naturalWidth / img.naturalHeight
-                        };
-                        document.getElementById('preview-container').innerHTML = `<img src="${currentPhoto.src}" class="photo-preview">`;
-                    };
-                    img.src = dataUrl;
+        const firebaseConfig = {
+            apiKey: "AIzaSyD6aY1hErPvXEhrpoNRvRTTRFWb417t7Lo",
+            authDomain: "ehskcm-9c25d.firebaseapp.com",
+            projectId: "ehskcm-9c25d",
+            storageBucket: "ehskcm-9c25d.firebasestorage.app",
+            messagingSenderId: "215568745768",
+            appId: "1:215568745768:web:20eee5e0cfc39afa22fc1d",
+            measurementId: "G-3C8GRMVW7Q"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const ordersCollection = collection(db, 'ordenes_montacargas_bajio');
+
+        // ==========================================
+        // ESTADO, ROLES Y CONTRASEÑAS
+        // ==========================================
+        const ROLE_PASSWORDS = {
+            Supervisor: 'SUP2026',
+            Mantenimiento: 'TALLER2026',
+            Seguridad: 'EHS2026'
+        };
+        const ROLE_NAMES = {
+            Supervisor: 'Supervisor de Área',
+            Mantenimiento: 'Mantenimiento Automotriz (Taller)',
+            Seguridad: 'Seguridad (EHS)'
+        };
+
+        let records = [];
+        let activeTab = 'register';
+        let activeRole = null;
+        let isAuthenticated = false;
+
+        // Variables para el lienzo de firma digital
+        let sigCanvas, sigCtx, isDrawing = false, hasSigned = false;
+
+        function setCloudStatus(connected) {
+            const badge = document.getElementById('cloud-status-badge');
+            if (!badge) return;
+            if (connected) {
+                badge.className = 'px-2 py-0.5 text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 rounded-md inline-flex items-center gap-1';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Nube Sincronizada';
+            } else {
+                badge.className = 'px-2 py-0.5 text-[11px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-400/30 rounded-md inline-flex items-center gap-1';
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> Error de conexión';
+            }
+        }
+
+        function subscribeToFirestore() {
+            onSnapshot(ordersCollection, (snapshot) => {
+                const cloudRecords = [];
+                snapshot.forEach((docSnap) => {
+                    cloudRecords.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                // Ordenar en memoria del más reciente al más antiguo
+                cloudRecords.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+                records = cloudRecords;
+                setCloudStatus(true);
+                renderRecords();
+            }, (error) => {
+                console.error('Error de sincronización Firestore:', error);
+                setCloudStatus(false);
+                showToast('Verifica que Firestore Database esté activado en modo de prueba.', 'error');
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            initSignaturePad();
+            subscribeToFirestore();
+            renderRecords();
+            lucide.createIcons();
+
+            // Listeners de formularios y filtros
+            document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
+            document.getElementById('fault-form').addEventListener('submit', handleFormSubmit);
+            document.getElementById('closure-form').addEventListener('submit', handleClosureSubmit);
+            document.getElementById('refute-form').addEventListener('submit', handleRefuteSubmit);
+            document.getElementById('search-input').addEventListener('input', renderRecords);
+            document.getElementById('filter-severity').addEventListener('change', renderRecords);
+            document.getElementById('filter-status').addEventListener('change', renderRecords);
+
+            // Solicitar autenticación al iniciar
+            openAuthModal(false);
+        });
+
+        // ==========================================
+        // AUTENTICACIÓN, NAVEGACIÓN POR PESTAÑAS Y ROLES
+        // ==========================================
+        function openAuthModal(allowCancel = false) {
+            const modal = document.getElementById('auth-modal');
+            const cancelBtn = document.getElementById('auth-cancel-btn');
+            const errorMsg = document.getElementById('auth-error-msg');
+            const passInput = document.getElementById('auth-password');
+
+            errorMsg.classList.add('hidden');
+            passInput.value = '';
+            if (activeRole) {
+                document.getElementById('auth-role-select').value = activeRole;
+            }
+
+            if (allowCancel && isAuthenticated) {
+                cancelBtn.classList.remove('hidden');
+            } else {
+                cancelBtn.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => passInput.focus(), 50);
+            lucide.createIcons();
+        }
+
+        function cancelRoleSwitch() {
+            if (!isAuthenticated) return;
+            const modal = document.getElementById('auth-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const selectedRole = document.getElementById('auth-role-select').value;
+            const enteredPass = document.getElementById('auth-password').value.trim();
+            const errorMsg = document.getElementById('auth-error-msg');
+
+            if (ROLE_PASSWORDS[selectedRole] === enteredPass) {
+                activeRole = selectedRole;
+                isAuthenticated = true;
+                errorMsg.classList.add('hidden');
+
+                const modal = document.getElementById('auth-modal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+
+                document.getElementById('current-role-label').textContent = ROLE_NAMES[activeRole];
+                applyRoleUI();
+                showToast(`Sesión iniciada como ${ROLE_NAMES[activeRole]}.`, 'success');
+            } else {
+                errorMsg.classList.remove('hidden');
+                document.getElementById('auth-password').value = '';
+                document.getElementById('auth-password').focus();
+            }
+        }
+
+        function switchTab(tabName) {
+            activeTab = tabName;
+            const regView = document.getElementById('view-register');
+            const histView = document.getElementById('view-history');
+            const regBtn = document.getElementById('tab-btn-register');
+            const histBtn = document.getElementById('tab-btn-history');
+
+            if (tabName === 'register') {
+                regView.classList.remove('hidden');
+                histView.classList.add('hidden');
+                regBtn.className = 'tab-btn flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-amber-400 text-white transition-all whitespace-nowrap';
+                histBtn.className = 'tab-btn flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition-all whitespace-nowrap';
+            } else {
+                regView.classList.add('hidden');
+                histView.classList.remove('hidden');
+                histBtn.className = 'tab-btn flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 border-amber-400 text-white transition-all whitespace-nowrap';
+                regBtn.className = 'tab-btn flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition-all whitespace-nowrap';
+                renderRecords();
+            }
+            lucide.createIcons();
+        }
+
+        function applyRoleUI() {
+            const banner = document.getElementById('role-banner');
+            const title = document.getElementById('role-banner-title');
+            const desc = document.getElementById('role-banner-desc');
+            const pill = document.getElementById('role-badge-pill');
+
+            if (activeRole === 'Supervisor') {
+                banner.className = 'mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/90 border-blue-200 text-blue-950';
+                title.textContent = 'Perfil: Supervisor de Área';
+                desc.textContent = 'Captura los hallazgos del preuso junto con el Número de Orden de Trabajo (OT) para enviarlos a Taller Mecánico.';
+                pill.textContent = 'Acción principal: Crear Reporte + OT';
+                switchTab('register');
+            } else if (activeRole === 'Mantenimiento') {
+                banner.className = 'mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/90 border-emerald-200 text-emerald-950';
+                title.textContent = 'Perfil: Mantenimiento Automotriz (Taller Mecánico)';
+                desc.textContent = 'Recibe las órdenes abiertas o refutadas en el Historial y realiza el cierre oficial con nombre, número de trabajador y firma digital.';
+                pill.textContent = 'Acción principal: Recibir y Cerrar OT con Firma';
+                switchTab('history');
+            } else if (activeRole === 'Seguridad') {
+                banner.className = 'mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/90 border-amber-200 text-amber-950';
+                title.textContent = 'Perfil: Seguridad (EHS)';
+                desc.textContent = 'Verificación de composturas cerradas (con facultad para refutar si la falla persiste), auditoría de reportes y descarga de PDF.';
+                pill.textContent = 'Acceso Total: Verificación, Refutación y PDF';
+                switchTab('history');
+            }
+
+            renderRecords();
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // REGISTRO DE NUEVA FALLA + ORDEN DE TRABAJO (NUBE)
+        // ==========================================
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+
+            const forkliftId = document.getElementById('forklift-id').value.trim().toUpperCase();
+            const workOrder = document.getElementById('work-order-id').value.trim().toUpperCase();
+            const area = document.getElementById('warehouse-area').value.trim();
+            const supervisor = document.getElementById('supervisor-name').value.trim();
+            const operator = document.getElementById('operator-name').value.trim() || 'No especificado';
+            const shift = document.getElementById('shift').value;
+            const description = document.getElementById('fault-desc').value.trim();
+            const severityInput = document.querySelector('input[name="severity"]:checked');
+
+            if (!forkliftId || !workOrder || !area || !supervisor || !description) {
+                showToast('Completa todos los campos obligatorios marcados con *.', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const recordId = Date.now().toString();
+            const newRecord = {
+                id: recordId,
+                forkliftId,
+                workOrder,
+                area,
+                supervisor,
+                createdByRole: activeRole,
+                operator,
+                shift,
+                severity: severityInput ? severityInput.value : 'Observación',
+                description,
+                status: 'Pendiente',
+                receivedByWorkshop: false,
+                receivedAt: null,
+                timestamp: now.toISOString(),
+                formattedDate: formatDateTime(now),
+                closure: null,
+                refutations: []
+            };
+
+            try {
+                await setDoc(doc(ordersCollection, recordId), newRecord);
+
+                // Limpiar campos específicos manteniendo supervisor/área para agilizar siguientes capturas
+                document.getElementById('forklift-id').value = '';
+                document.getElementById('work-order-id').value = '';
+                document.getElementById('fault-desc').value = '';
+
+                showToast(`OT ${workOrder} guardada en la nube para unidad ${forkliftId}.`, 'success');
+                switchTab('history');
+            } catch (error) {
+                console.error('Error al guardar en Firestore:', error);
+                showToast('No se pudo guardar en la nube. Verifica tu conexión o reglas de Firestore.', 'error');
+            }
+        }
+
+        // Marcar recepción en Taller Mecánico
+        async function markReceivedByWorkshop(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec || rec.receivedByWorkshop) return;
+
+            try {
+                await updateDoc(doc(ordersCollection, id), {
+                    receivedByWorkshop: true,
+                    receivedAt: formatDateTime(new Date())
+                });
+                showToast(`OT ${rec.workOrder} marcada como recibida en Taller Mecánico.`, 'info');
+            } catch (error) {
+                console.error('Error al actualizar recepción:', error);
+                showToast('Error al actualizar estatus en la nube.', 'error');
+            }
+        }
+
+        // ==========================================
+        // FIRMA DIGITAL Y CIERRE DE ORDEN DE TRABAJO
+        // ==========================================
+        function initSignaturePad() {
+            sigCanvas = document.getElementById('signature-pad');
+            sigCtx = sigCanvas.getContext('2d');
+
+            const getCoords = (e) => {
+                const rect = sigCanvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: clientX - rect.left,
+                    y: clientY - rect.top
                 };
-                reader.readAsDataURL(file);
-            }
-        });
+            };
 
-        function agregarPeligroP1() {
-            const cat = document.getElementById('categoria_peligro').value;
-            const desc = document.getElementById('escenario_desc').value.trim();
-            const elS = document.getElementById('severidad');
-            const elP = document.getElementById('probabilidad');
-            const elF = document.getElementById('frecuencia');
-            const elN = document.getElementById('personas_expuestas');
+            const startDraw = (e) => {
+                isDrawing = true;
+                hasSigned = true;
+                document.getElementById('sig-placeholder').classList.add('hidden');
+                const { x, y } = getCoords(e);
+                sigCtx.beginPath();
+                sigCtx.moveTo(x, y);
+            };
 
-            if (!desc) {
-                alert("Por favor, ingresa la descripción del escenario de riesgo.");
+            const draw = (e) => {
+                if (!isDrawing) return;
+                if (e.cancelable) e.preventDefault();
+                const { x, y } = getCoords(e);
+                sigCtx.lineWidth = 2.4;
+                sigCtx.lineCap = 'round';
+                sigCtx.lineJoin = 'round';
+                sigCtx.strokeStyle = '#0f172a';
+                sigCtx.lineTo(x, y);
+                sigCtx.stroke();
+            };
+
+            const stopDraw = () => {
+                isDrawing = false;
+            };
+
+            sigCanvas.addEventListener('mousedown', startDraw);
+            sigCanvas.addEventListener('mousemove', draw);
+            window.addEventListener('mouseup', stopDraw);
+
+            sigCanvas.addEventListener('touchstart', startDraw, { passive: false });
+            sigCanvas.addEventListener('touchmove', draw, { passive: false });
+            sigCanvas.addEventListener('touchend', stopDraw);
+        }
+
+        function resizeSignatureCanvas() {
+            const rect = sigCanvas.getBoundingClientRect();
+            sigCanvas.width = rect.width || 440;
+            sigCanvas.height = rect.height || 144;
+            clearSignature();
+        }
+
+        function clearSignature() {
+            if (!sigCtx || !sigCanvas) return;
+            sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+            hasSigned = false;
+            document.getElementById('sig-placeholder').classList.remove('hidden');
+        }
+
+        function openClosureModal(id) {
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            document.getElementById('close-record-id').value = rec.id;
+            document.getElementById('close-modal-subtitle').textContent = `Unidad: ${rec.forkliftId}  |  OT: ${rec.workOrder}  |  Área: ${rec.area}`;
+            document.getElementById('mech-name').value = '';
+            document.getElementById('mech-emp-id').value = '';
+            document.getElementById('closure-notes').value = '';
+
+            const modal = document.getElementById('close-fault-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            setTimeout(() => {
+                resizeSignatureCanvas();
+                lucide.createIcons();
+            }, 30);
+        }
+
+        function closeClosureModal() {
+            const modal = document.getElementById('close-fault-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleClosureSubmit(e) {
+            e.preventDefault();
+
+            const recordId = document.getElementById('close-record-id').value;
+            const mechanicName = document.getElementById('mech-name').value.trim();
+            const workerNumber = document.getElementById('mech-emp-id').value.trim();
+            const notes = document.getElementById('closure-notes').value.trim();
+
+            if (!mechanicName || !workerNumber) {
+                showToast('Ingresa el nombre y número de trabajador para cerrar.', 'error');
                 return;
             }
 
-            currentPeligrosP1.push({
-                categoria: cat,
-                escenario: desc,
-                severidad: elS.value,
-                severidad_txt: elS.options[elS.selectedIndex].text,
-                probabilidad: elP.value,
-                probabilidad_txt: elP.options[elP.selectedIndex].text,
-                frecuencia: elF.value,
-                frecuencia_txt: elF.options[elF.selectedIndex].text,
-                expuestos: elN.value,
-                expuestos_txt: elN.options[elN.selectedIndex].text
+            if (!hasSigned) {
+                showToast('Es obligatorio plasmar la firma digital para cerrar la orden.', 'error');
+                return;
+            }
+
+            const rec = records.find(r => r.id === recordId);
+            if (!rec) return;
+
+            const closedDate = formatDateTime(new Date());
+            const signatureDataUrl = sigCanvas.toDataURL('image/png');
+
+            const updatePayload = {
+                status: 'Cerrado',
+                receivedByWorkshop: true,
+                receivedAt: rec.receivedAt || closedDate,
+                closure: {
+                    mechanicName,
+                    workerNumber,
+                    notes: notes || 'Falla atendida y liberada por Mantenimiento Automotriz.',
+                    signatureDataUrl,
+                    closedAt: closedDate,
+                    closedByRole: activeRole
+                }
+            };
+
+            try {
+                await updateDoc(doc(ordersCollection, recordId), updatePayload);
+                closeClosureModal();
+                showToast(`OT ${rec.workOrder} cerrada y firmada por ${mechanicName}.`, 'success');
+            } catch (error) {
+                console.error('Error al cerrar orden en Firestore:', error);
+                showToast('No se pudo registrar el cierre en la nube.', 'error');
+            }
+        }
+
+        // ==========================================
+        // REFUTACIÓN DE COMPOSTURA POR SEGURIDAD (EHS)
+        // ==========================================
+        function openRefuteModal(id) {
+            if (activeRole !== 'Seguridad') return;
+            const rec = records.find(r => r.id === id);
+            if (!rec) return;
+
+            document.getElementById('refute-record-id').value = rec.id;
+            document.getElementById('refute-modal-subtitle').textContent = `Unidad: ${rec.forkliftId}  |  OT: ${rec.workOrder}  |  Área: ${rec.area}`;
+            document.getElementById('refute-inspector').value = '';
+            document.getElementById('refute-reason').value = '';
+
+            const modal = document.getElementById('refute-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeRefuteModal() {
+            const modal = document.getElementById('refute-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleRefuteSubmit(e) {
+            e.preventDefault();
+            const recordId = document.getElementById('refute-record-id').value;
+            const inspector = document.getElementById('refute-inspector').value.trim();
+            const reason = document.getElementById('refute-reason').value.trim();
+
+            if (!inspector || !reason) {
+                showToast('Completa el nombre del inspector EHS y el motivo de refutación.', 'error');
+                return;
+            }
+
+            const rec = records.find(r => r.id === recordId);
+            if (!rec) return;
+
+            const existingRefutations = Array.isArray(rec.refutations) ? [...rec.refutations] : [];
+            existingRefutations.push({
+                inspector,
+                reason,
+                refutedAt: formatDateTime(new Date()),
+                previousClosure: rec.closure ? {
+                    mechanicName: rec.closure.mechanicName,
+                    workerNumber: rec.closure.workerNumber,
+                    closedAt: rec.closure.closedAt
+                } : null
             });
 
-            document.getElementById('escenario_desc').value = '';
-            renderPeligrosP1List();
-            updateAppDashboard();
-        }
-
-        function eliminarPeligroP1(index) {
-            currentPeligrosP1.splice(index, 1);
-            renderPeligrosP1List();
-            updateAppDashboard();
-        }
-
-        function renderPeligrosP1List() {
-            const container = document.getElementById('peligros_p1_list_container');
-            if (currentPeligrosP1.length === 0) {
-                container.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-2">No se han registrado peligros aún. Añade al menos uno para continuar.</p>`;
-                return;
-            }
-
-            container.innerHTML = currentPeligrosP1.map((p, index) => `
-                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 flex justify-between items-start text-xs">
-                    <div class="space-y-1 flex-1 pr-2">
-                        <div class="flex justify-between font-bold text-blue-800 mb-1">
-                            <span>Peligro #${index + 1}: ${p.categoria}</span>
-                        </div>
-                        <p class="text-gray-700 font-medium mb-1">${p.escenario}</p>
-                        <div class="grid grid-cols-2 gap-1 text-[10px] text-gray-500 font-semibold pt-1 border-t border-blue-100/50">
-                            <span>S: <b>${p.severidad}</b> | P: <b>${p.probabilidad}</b></span>
-                            <span>F: <b>${p.frecuencia}</b> | N: <b>${p.expuestos}</b></span>
-                        </div>
-                    </div>
-                    <button type="button" onclick="eliminarPeligroP1(${index})" class="text-red-500 font-bold ml-1 hover:text-red-700 text-sm">
-                        ❌
-                    </button>
-                </div>
-            `).join('');
-        }
-
-        function agregarControlAdmin() {
-            const tipo = document.getElementById('ctrl_tipo').value;
-            const descripcion = document.getElementById('ctrl_descripcion').value.trim();
-            const porcentaje = document.getElementById('ctrl_porcentaje').value.trim();
-            const fecha = document.getElementById('ctrl_fecha').value;
-            const responsable = document.getElementById('ctrl_responsable').value.trim();
-
-            if (!descripcion || !porcentaje || !fecha || !responsable) {
-                alert("Por favor, completa todos los campos del control para poder agregarlo.");
-                return;
-            }
-
-            currentControlesAdmin.push({
-                tipo: tipo,
-                descripcion: descripcion,
-                porcentaje: porcentaje,
-                fecha: fecha,
-                responsable: responsable
-            });
-
-            document.getElementById('ctrl_descripcion').value = '';
-            document.getElementById('ctrl_porcentaje').value = '';
-            document.getElementById('ctrl_fecha').value = '';
-            document.getElementById('ctrl_responsable').value = '';
-
-            renderControlesAdminList();
-            updateAppDashboard();
-        }
-
-        function agregarMedidaAdicional() {
-            const descripcion = document.getElementById('ctrl_adicional_desc').value.trim();
-
-            if (!descripcion) {
-                alert("Por favor, ingresa la descripción de la medida adicional.");
-                return;
-            }
-
-            currentControlesAdmin.push({
-                tipo: "Medida adicional para contener el riesgo",
-                descripcion: descripcion,
-                porcentaje: "100",
-                fecha: "Inmediata",
-                responsable: "Operación / Planta"
-            });
-
-            document.getElementById('ctrl_adicional_desc').value = '';
-
-            renderControlesAdminList();
-            updateAppDashboard();
-        }
-
-        function eliminarControlAdmin(index) {
-            currentControlesAdmin.splice(index, 1);
-            renderControlesAdminList();
-            updateAppDashboard();
-        }
-
-        function renderControlesAdminList() {
-            const container = document.getElementById('controles_list_container');
-            if (currentControlesAdmin.length === 0) {
-                container.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-2">No se han registrado controles para este escenario aún.</p>`;
-                return;
-            }
-
-            container.innerHTML = currentControlesAdmin.map((c, index) => {
-                const isMedidaAdicional = c.tipo === "Medida adicional para contener el riesgo";
-                const cardColor = isMedidaAdicional ? "bg-amber-50 border-amber-200" : "bg-blue-50 border-blue-100";
-                const badgeColor = isMedidaAdicional ? "bg-amber-200 text-amber-800" : "bg-blue-200 text-blue-800";
-                
-                return `
-                    <div class="${cardColor} p-3 rounded-lg border flex justify-between items-start text-xs">
-                        <div class="space-y-1 flex-1 pr-2">
-                            <div class="flex justify-between font-bold text-gray-800">
-                                <span class="${isMedidaAdicional ? 'text-amber-800' : 'text-blue-800'}">${c.tipo}</span>
-                                <span class="${badgeColor} px-1.5 py-0.5 rounded text-[10px]">${isMedidaAdicional ? 'Contención' : c.porcentaje + '% de implementac.'}</span>
-                            </div>
-                            <p class="text-gray-700 font-medium">${c.descripcion}</p>
-                            <div class="flex justify-between text-gray-500 text-[10px] pt-1">
-                                <span>Resp: <b>${c.responsable}</b></span>
-                                <span>Fecha: <b>${c.fecha}</b></span>
-                            </div>
-                        </div>
-                        <button type="button" onclick="eliminarControlAdmin(${index})" class="text-red-500 font-bold ml-1 hover:text-red-700 text-sm">
-                            ❌
-                        </button>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function handleFactibilidadChange() {
-            updateUI();
-        }
-
-        function agregarSolucionIng() {
-            const desc = document.getElementById('p4_solucion_desc').value.trim();
-            const mitiga = document.getElementById('p4_mitiga').value;
-
-            if (!desc) {
-                alert("Por favor, ingresa la descripción de la solución antes de agregarla.");
-                return;
-            }
-
-            currentSolucionesIng.push({
-                descripcion: desc,
-                mitiga: mitiga
-            });
-
-            document.getElementById('p4_solucion_desc').value = '';
-            document.getElementById('p4_mitiga').value = 'Si';
-
-            renderSolucionesIngList();
-            updateAppDashboard();
-        }
-
-        function eliminarSolucionIng(index) {
-            currentSolucionesIng.splice(index, 1);
-            renderSolucionesIngList();
-            updateAppDashboard();
-        }
-
-        function renderSolucionesIngList() {
-            const container = document.getElementById('soluciones_list_container');
-            if (currentSolucionesIng.length === 0) {
-                container.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-2">No se han registrado soluciones de ingeniería para este escenario aún.</p>`;
-                return;
-            }
-
-            container.innerHTML = currentSolucionesIng.map((s, index) => `
-                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100 flex justify-between items-start text-xs">
-                    <div class="space-y-1 flex-1 pr-2">
-                        <div class="flex justify-between font-bold text-gray-800">
-                            <span class="text-blue-800 font-bold">Solución de Ingeniería #${index + 1}</span>
-                            <span class="bg-blue-200 text-blue-800 px-1.5 py-0.5 rounded text-[10px]">Elimina/Mitiga: ${s.mitiga}</span>
-                        </div>
-                        <p class="text-gray-700 font-medium">${s.descripcion}</p>
-                    </div>
-                    <button type="button" onclick="eliminarSolucionIng(${index})" class="text-red-500 font-bold ml-1 hover:text-red-700 text-sm">
-                        ❌
-                    </button>
-                </div>
-            `).join('');
-        }
-
-        function agregarMedidaDiseno() {
-            const desc = document.getElementById('p5_desc').value.trim();
-            const inversion = document.getElementById('p5_inversion').value.trim();
-            const fecha = document.getElementById('p5_fecha').value;
-            const estatus = document.getElementById('p5_estatus').value;
-
-            if (!desc || !inversion || !fecha) {
-                alert("Por favor, completa todos los campos de la medida de diseño para poder agregarla.");
-                return;
-            }
-
-            currentMedidasDiseno.push({
-                descripcion: desc,
-                inversion: inversion,
-                fecha: fecha,
-                estatus: estatus
-            });
-
-            document.getElementById('p5_desc').value = '';
-            document.getElementById('p5_inversion').value = '';
-            document.getElementById('p5_fecha').value = '';
-            document.getElementById('p5_estatus').value = 'Pendiente';
-
-            renderMedidasDisenoList();
-            updateAppDashboard();
-        }
-
-        function eliminarMedidaDiseno(index) {
-            currentMedidasDiseno.splice(index, 1);
-            renderMedidasDisenoList();
-            updateAppDashboard();
-        }
-
-        function renderMedidasDisenoList() {
-            const container = document.getElementById('medidas_diseno_list_container');
-            if (currentMedidasDiseno.length === 0) {
-                container.innerHTML = `<p class="text-xs text-gray-400 italic text-center py-2">No se han registrado medidas de diseño ideal para este escenario aún.</p>`;
-                return;
-            }
-
-            container.innerHTML = currentMedidasDiseno.map((m, index) => {
-                const invFormateada = Number(m.inversion).toLocaleString('es-MX', {
-                    style: 'currency',
-                    currency: 'MXN'
+            try {
+                await updateDoc(doc(ordersCollection, recordId), {
+                    refutations: existingRefutations,
+                    status: 'Refutado',
+                    receivedByWorkshop: false,
+                    receivedAt: null,
+                    closure: null
                 });
-                const estatusColor = m.estatus === 'Cerrada' ? 'bg-green-200 text-green-800' : 'bg-yellow-200 text-yellow-800';
-                return `
-                    <div class="bg-gray-100 p-3 rounded-lg border border-gray-200 flex justify-between items-start text-xs">
-                        <div class="space-y-1 flex-1 pr-2">
-                            <div class="flex justify-between font-bold text-gray-800">
-                                <span>Medida #${index + 1}</span>
-                                <span class="${estatusColor} px-1.5 py-0.5 rounded text-[10px]">${m.estatus}</span>
-                            </div>
-                            <p class="text-gray-700 font-medium">${m.descripcion}</p>
-                            <div class="flex justify-between text-gray-500 text-[10px] pt-1">
-                                <span>Inv: <b>${invFormateada}</b></span>
-                                <span>Fecha: <b>${m.fecha}</b></span>
-                            </div>
-                        </div>
-                        <button type="button" onclick="eliminarMedidaDiseno(${index})" class="text-red-500 font-bold ml-1 hover:text-red-700 text-sm">
-                            ❌
-                        </button>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        function updateAppDashboard() {
-            let totalInversion = 0;
-            
-            peligros.forEach(p => {
-                if (p.medidas_diseno) {
-                    p.medidas_diseno.forEach(m => totalInversion += parseFloat(m.inversion || 0));
-                }
-            });
-            currentMedidasDiseno.forEach(m => totalInversion += parseFloat(m.inversion || 0));
-
-            document.getElementById('dash_total_escenarios').innerText = peligros.length + (currentPeligrosP1.length > 0 ? 1 : 0);
-            document.getElementById('dash_total_inversion').innerText = totalInversion.toLocaleString('es-MX', {
-                style: 'currency',
-                currency: 'MXN'
-            });
-        }
-
-        function updateUI() {
-            const condicion = document.querySelector('input[name="condicion"]:checked').value;
-            const factible = document.querySelector('input[name="factibilidad_ing"]:checked')?.value || "si";
-
-            if (condicion === "Nueva") {
-                if (factible === "si") {
-                    flowSteps = ["step-0", "step-preop", "step-1", "step-2", "step-3", "step-4", "step-5"];
-                } else {
-                    flowSteps = ["step-0", "step-preop", "step-1", "step-2", "step-3", "step-5"];
-                }
-            } else {
-                if (factible === "si") {
-                    flowSteps = ["step-0", "step-1", "step-2", "step-3", "step-4", "step-5"];
-                } else {
-                    flowSteps = ["step-0", "step-1", "step-2", "step-3", "step-5"];
-                }
-            }
-
-            if (currentStep >= flowSteps.length) {
-                currentStep = flowSteps.length - 1;
-            }
-
-            document.querySelectorAll('.step-content').forEach(el => el.classList.remove('active'));
-            const currentElId = flowSteps[currentStep];
-            document.getElementById(currentElId).classList.add('active');
-
-            const progress = ((currentStep + 1) / flowSteps.length) * 100;
-            document.getElementById('progress-inner').style.width = `${progress}%`;
-            document.getElementById('step-label').innerText = `Paso ${currentStep + 1} de ${flowSteps.length}`;
-            document.getElementById('btn-prev').style.visibility = currentStep === 0 ? 'hidden' : 'visible';
-            document.getElementById('btn-next').innerText = currentStep === flowSteps.length - 1 ? 'Guardar' : 'Siguiente';
-            
-            updateAppDashboard();
-            window.scrollTo(0, 0);
-        }
-
-        function changeStep(n) {
-            if (n === 1) {
-                const currentElId = flowSteps[currentStep];
-
-                if (currentElId === "step-0") {
-                    const responsable = document.getElementById('responsable').value.trim();
-                    const maquina_nombre = document.getElementById('maquina_nombre').value.trim();
-                    const maquina_id = document.getElementById('maquina_id').value.trim();
-                    const seccion = document.getElementById('seccion').value.trim();
-
-                    if (!responsable || !maquina_nombre || !maquina_id || !seccion) {
-                        alert("Por favor, completa todos los campos obligatorios del Paso 0.");
-                        return;
-                    }
-                }
-
-                if (currentElId === "step-preop") {
-                    if (peligrosPreOp.length === 0) {
-                        const pre_p = document.getElementById('preop_peligro').value.trim();
-                        const pre_e = document.getElementById('preop_escenario').value.trim();
-                        const pre_a = document.getElementById('preop_acciones').value.trim();
-                        if (pre_p || pre_e || pre_a) {
-                            alert("Por favor, haz clic en '+ Añadir otro peligro de diseño' para registrar el peligro en el que estás trabajando.");
-                            return;
-                        } else {
-                            alert("Es necesario registrar al menos un peligro en la Fase de Diseño.");
-                            return;
-                        }
-                    }
-                }
-
-                if (currentElId === "step-1") {
-                    if (currentPeligrosP1.length === 0) {
-                        alert("Es obligatorio agregar al menos un peligro en la lista del Paso 1 para poder continuar.");
-                        return;
-                    }
-                }
-
-                if (currentElId === "step-2") {
-                    const guardas_desc = document.getElementById('guardas_desc').value.trim();
-                    if (!guardas_desc) {
-                        alert("Por favor, ingresa el estado actual de las guardas.");
-                        return;
-                    }
-                    if (!currentPhoto) {
-                        alert("La evidencia fotográfica es obligatoria. Por favor, sube o toma una fotografía.");
-                        return;
-                    }
-                }
-
-                if (currentElId === "step-3") {
-                    if (currentControlesAdmin.length === 0) {
-                        alert("Es obligatorio registrar al menos un control administrativo o medida adicional.");
-                        return;
-                    }
-                }
-
-                if (currentElId === "step-4") {
-                    if (currentSolucionesIng.length === 0) {
-                        alert("Has indicado que es factible una solución de ingeniería. Es obligatorio agregar al menos una solución.");
-                        return;
-                    }
-                }
-
-                if (currentElId === "step-5") {
-                    if (currentMedidasDiseno.length === 0) {
-                        alert("Es obligatorio agregar al menos una medida de diseño ideal antes de guardar.");
-                        return;
-                    }
-                }
-            }
-
-            if (n === 1 && currentStep === flowSteps.length - 1) {
-                guardarYContinuar();
-                return;
-            }
-            if (currentStep + n >= 0 && currentStep + n < flowSteps.length) {
-                currentStep += n;
-                updateUI();
+                closeRefuteModal();
+                showToast(`Compostura de OT ${rec.workOrder} refutada por Seguridad (EHS) y devuelta a Taller.`, 'error');
+            } catch (error) {
+                console.error('Error al refutar en Firestore:', error);
+                showToast('Error al guardar la refutación en la nube.', 'error');
             }
         }
 
-        function guardarPreOp() {
-            const p = {
-                peligro: document.getElementById('preop_peligro').value,
-                escenario: document.getElementById('preop_escenario').value,
-                acciones: document.getElementById('preop_acciones').value
-            };
-            if(p.peligro.trim() !== "" && p.escenario.trim() !== "" && p.acciones.trim() !== "") {
-                peligrosPreOp.push(p);
-                document.getElementById('preop_peligro').value = '';
-                document.getElementById('preop_escenario').value = '';
-                document.getElementById('preop_acciones').value = '';
-                document.getElementById('preop_count').innerText = `${peligrosPreOp.length} peligros guardados en esta fase`;
-                alert("Peligro de diseño guardado.");
-            } else {
-                alert("Para guardar un peligro de diseño, es obligatorio rellenar los tres campos.");
-            }
-        }
-
-        // FUNCIÓN MATEMÁTICA INTEGRADA DE 5 PASOS
-        function getProgressionDeRiesgo(sd, regla_oro, factibilidad_ing, controles_admin) {
-            const S = parseFloat(sd.severidad || 0);
-            const F = parseFloat(sd.frecuencia || 0);
-            const N = parseFloat(sd.expuestos || 0);
-            const P1 = parseFloat(sd.probabilidad || 0);
-
-            // [Paso 1] R1: Peligro Puro
-            const R1 = S * P1 * F * N;
-
-            // [Paso 2] R2: Protección Actual (Regla de Oro)
-            let P2 = P1;
-            if (regla_oro === 'sin_guardas') P2 = 15;
-            else if (regla_oro === 'no_cumple_kc') P2 = 8;
-            else if (regla_oro === 'cumple_kc') P2 = 0.033;
-            const R2 = S * P2 * F * N;
-
-            // [Paso 3] R3: Controles Administrativos (Reducción matemática sobre R2)
-            let pctAdmin = 0;
-            if (controles_admin && controles_admin.length > 0) {
-                const sum = controles_admin.reduce((acc, c) => acc + parseFloat(c.porcentaje || 0), 0);
-                pctAdmin = sum / controles_admin.length;
-            }
-            let P3 = P2 * (1 - (0.45 * (pctAdmin / 100)));
-            const R3 = S * P3 * F * N;
-
-            // [Paso 4] R4: Controles de Ingeniería (Reducción estándar física)
-            let P4 = P3;
-            if (factibilidad_ing === 'si') {
-                P4 = 0.33; 
-            } else {
-                if (pctAdmin >= 80) P4 = Math.min(P3, 2);
-                else P4 = Math.min(P3, 8);
-            }
-            const R4 = S * P4 * F * N;
-
-            // [Paso 5] R5: Solución de Diseño Ideal (Nivel SIL óptimo)
-            const P5 = 0.033;
-            const R5 = S * P5 * F * N;
-
-            const getTipo = (r) => {
-                if (r > 500) return { label: "Inaceptable", color: [220, 38, 38], hex: "#DC2626" };
-                if (r > 50) return { label: "Alto", color: [249, 115, 22], hex: "#F97316" };
-                if (r > 5) return { label: "Medio", color: [234, 179, 8], hex: "#EAB308" };
-                return { label: "Aceptable", color: [22, 163, 74], hex: "#16A34A" };
-            };
-
-            const getSIL = (r) => {
-                if (r > 900) return { sil: "SIL 3", pl: "e" };
-                if (r >= 200) return { sil: "SIL 2", pl: "d" };
-                if (r >= 41) return { sil: "SIL 1 (High)", pl: "c" };
-                if (r >= 6) return { sil: "SIL 1 (Low)", pl: "b" };
-                return { sil: "N/A", pl: "a" };
-            };
-
-            return {
-                R1, T1: getTipo(R1),
-                R2, T2: getTipo(R2),
-                R3, T3: getTipo(R3),
-                R4, T4: getTipo(R4),
-                R5, T5: getTipo(R5),
-                claseSev: S === 15 ? "Centinela" : (S >= 4 ? "A" : (S >= 0.5 ? "B" : "C")),
-                seguridad: getSIL(R1)
-            };
-        }
-
-        function guardarActual() {
-            if (currentPeligrosP1.length === 0) return;
-
-            const factibilidad_val = document.querySelector('input[name="factibilidad_ing"]:checked')?.value || "si";
-
-            const p = {
-                peligros_p1: [...currentPeligrosP1],
-                guardas: document.getElementById('guardas_desc').value,
-                regla_oro: document.querySelector('input[name="regla_oro"]:checked').value,
-                foto: currentPhoto,
-                controles_admin: [...currentControlesAdmin], 
-                factibilidad_ing: factibilidad_val,
-                soluciones_ing: factibilidad_val === "si" ? [...currentSolucionesIng] : [],
-                medidas_diseno: [...currentMedidasDiseno]
-            };
-
-            const primerPeligro = p.peligros_p1[0];
-            p.categoria = primerPeligro.categoria;
-            p.escenario = primerPeligro.escenario;
-            p.severidad = primerPeligro.severidad;
-            p.probabilidad_p1 = primerPeligro.probabilidad;
-            p.frecuencia = primerPeligro.frecuencia;
-            p.expuestos = primerPeligro.expuestos;
-
-            const existe = peligros.find(x => JSON.stringify(x.peligros_p1) === JSON.stringify(p.peligros_p1));
-            if (!existe) {
-                peligros.push(p);
-            } else {
-                const idx = peligros.findIndex(x => JSON.stringify(x.peligros_p1) === JSON.stringify(p.peligros_p1));
-                peligros[idx] = p;
-            }
-        }
-
-        function resetInputs() {
-            document.getElementById('guardas_desc').value = '';
-            document.getElementById('preview-container').innerHTML = '';
-            currentPhoto = null;
-            
-            currentPeligrosP1 = [];
-            renderPeligrosP1List();
-            document.getElementById('escenario_desc').value = '';
-
-            currentControlesAdmin = [];
-            renderControlesAdminList();
-            document.getElementById('fact_si').checked = true;
-            
-            currentSolucionesIng = [];
-            renderSolucionesIngList();
-            document.getElementById('p4_solucion_desc').value = '';
-            document.getElementById('p4_mitiga').value = 'Si';
-            
-            currentMedidasDiseno = [];
-            renderMedidasDisenoList();
-            document.getElementById('p5_desc').value = '';
-            document.getElementById('p5_inversion').value = '';
-            document.getElementById('p5_fecha').value = '';
-            document.getElementById('p5_estatus').value = 'Pendiente';
-        }
-
-        function guardarYContinuar() {
-            if (currentPeligrosP1.length === 0) {
-                alert("Debes registrar al menos un peligro en el Paso 1 antes de guardar.");
-                return;
-            }
-            if (!document.getElementById('guardas_desc').value.trim()) {
-                alert("La descripción de protección actual (Paso 2) es obligatoria.");
-                return;
-            }
-            if (!currentPhoto) {
-                alert("La evidencia fotográfica (Paso 2) es obligatoria para poder guardar.");
-                return;
-            }
-            if (currentControlesAdmin.length === 0) {
-                alert("Debes registrar al menos un control administrativo (Paso 3) antes de guardar.");
-                return;
-            }
-            const factible = document.querySelector('input[name="factibilidad_ing"]:checked')?.value || "si";
-            if (factible === "si" && currentSolucionesIng.length === 0) {
-                alert("Debes registrar al menos una solución de ingeniería (Paso 4) antes de guardar.");
-                return;
-            }
-            if (currentMedidasDiseno.length === 0) {
-                alert("Debes registrar al menos una medida de diseño ideal (Paso 5) antes de guardar.");
-                return;
-            }
-
-            guardarActual();
-            alert("¡Peligro guardado correctamente!");
-            resetInputs();
-            const condicion = document.querySelector('input[name="condicion"]:checked').value;
-            currentStep = (condicion === "Nueva") ? 2 : 1; 
-            updateUI();
-        }
-
-        async function finalizarYDescargar() {
-            if (currentPeligrosP1.length === 0) {
-                alert("Debes registrar al menos un peligro en el Paso 1 antes de finalizar.");
-                return;
-            }
-            if (!document.getElementById('guardas_desc').value.trim()) {
-                alert("La descripción de protección actual (Paso 2) es obligatoria.");
-                return;
-            }
-            if (!currentPhoto) {
-                alert("La evidencia fotográfica (Paso 2) es obligatoria para poder finalizar.");
-                return;
-            }
-            if (currentControlesAdmin.length === 0) {
-                alert("Debes registrar al menos un control administrativo (Paso 3) antes de finalizar.");
-                return;
-            }
-            const factible = document.querySelector('input[name="factibilidad_ing"]:checked')?.value || "si";
-            if (factible === "si" && currentSolucionesIng.length === 0) {
-                alert("Debes registrar al menos una solución de ingeniería (Paso 4) antes de finalizar.");
-                return;
-            }
-            if (currentMedidasDiseno.length === 0) {
-                alert("Debes registrar al menos una medida de diseño ideal (Paso 5) antes de finalizar.");
-                return;
-            }
-
-            guardarActual();
-            if(peligros.length === 0 && peligrosPreOp.length === 0) return alert("Por favor, agrega datos al análisis.");
-
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF('p', 'mm', 'a4');
-            const info = {
-                titulo: "Análisis de Riesgos Potenciales en Maquinaria y equipos KCM",
-                maquina: document.getElementById('maquina_nombre').value || "N/A",
-                id: document.getElementById('maquina_id').value || "N/A",
-                planta: document.getElementById('planta').value || "N/A",
-                responsable: document.getElementById('responsable').value || "N/A",
-                seccion: document.getElementById('seccion').value || "N/A",
-                condicion: document.querySelector('input[name="condicion"]:checked')?.value || "N/A"
-            };
-
-            const header = () => {
-                doc.setFillColor(0, 51, 153);
-                doc.rect(0, 0, 210, 35, 'F');
-                doc.setTextColor(255, 255, 255);
-                doc.setFontSize(14);
-                doc.setFont(undefined, 'bold');
-                doc.text(info.titulo, 105, 12, { align: 'center' });
-                doc.setFontSize(9);
-                doc.setFont(undefined, 'normal');
-                doc.text(`Máquina: ${info.maquina} | ID: ${info.id} | Planta: ${info.planta}`, 105, 20, { align: 'center' });
-                doc.text(`Sección: ${info.seccion} | Condición: ${info.condicion} | Responsable: ${info.responsable}`, 105, 26, { align: 'center' });
-                doc.text(`Fecha de Reporte: ${new Date().toLocaleDateString()}`, 105, 32, { align: 'center' });
-                doc.setTextColor(0, 0, 0);
-            };
-
-            // ==========================================================
-            // PÁGINA 1: DASHBOARD EJECUTIVO DE PROGRESIÓN MULTISTEP
-            // ==========================================================
-            header();
-
-            doc.setFontSize(13);
-            doc.setFont(undefined, 'bold');
-            doc.text("DASHBOARD EJECUTIVO: EVOLUCIÓN MULTISTEP DEL RIESGO", 105, 45, { align: 'center' });
-            
-            let totalInversion = 0;
-            let totalMedidas = 0;
-            let totalCerradas = 0;
-            let totalPeligrosEvaluados = 0;
-
-            let sumR1 = 0, sumR2 = 0, sumR3 = 0, sumR4 = 0, sumR5 = 0;
-
-            peligros.forEach(p => {
-                if (p.peligros_p1) {
-                    p.peligros_p1.forEach(sd => {
-                        const r = getProgressionDeRiesgo(sd, p.regla_oro, p.factibilidad_ing, p.controles_admin);
-                        totalPeligrosEvaluados++;
-                        sumR1 += r.R1;
-                        sumR2 += r.R2;
-                        sumR3 += r.R3;
-                        sumR4 += r.R4;
-                        sumR5 += r.R5;
-                    });
-                }
-                if (p.medidas_diseno) {
-                    p.medidas_diseno.forEach(m => {
-                        totalMedidas++;
-                        totalInversion += parseFloat(m.inversion || 0);
-                        if (m.estatus === "Cerrada") totalCerradas++;
-                    });
-                }
-            });
-
-            const avgR1 = totalPeligrosEvaluados > 0 ? (sumR1 / totalPeligrosEvaluados) : 0;
-            const avgR2 = totalPeligrosEvaluados > 0 ? (sumR2 / totalPeligrosEvaluados) : 0;
-            const avgR3 = totalPeligrosEvaluados > 0 ? (sumR3 / totalPeligrosEvaluados) : 0;
-            const avgR4 = totalPeligrosEvaluados > 0 ? (sumR4 / totalPeligrosEvaluados) : 0;
-            const avgR5 = totalPeligrosEvaluados > 0 ? (sumR5 / totalPeligrosEvaluados) : 0;
-
-            const reductionPctTotal = avgR1 > 0 ? (((avgR1 - avgR5) / avgR1) * 100) : 0;
-            const inversionFormateada = totalInversion.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
-
-            doc.autoTable({
-                startY: 50,
-                theme: 'grid',
-                styles: { fontSize: 8.5, cellPadding: 3.5, align: 'center' },
-                headStyles: { fillColor: [0, 51, 153], textColor: [255, 255, 255], fontStyle: 'bold' },
-                head: [['Indicador de Control de Riesgo', 'Resultado Promedio', 'Meta / Estatus']],
-                body: [
-                    ['Total Escenarios bajo Auditoría', totalPeligrosEvaluados.toString(), 'Registro general completo'],
-                    ['Mitigación Total Proyectada (R1 vs R5)', `${reductionPctTotal.toFixed(1)}% de reducción`, 'Meta Corporativa KCM: > 90%'],
-                    ['Inversión de Diseño Ideal Proyectada', inversionFormateada, 'Aprobación de CAPEX'],
-                    ['Avance de Implementación de Diseño', `${totalCerradas}/${totalMedidas} (${totalMedidas > 0 ? ((totalCerradas/totalMedidas)*100).toFixed(1) : 0}% cerrado)`, 'Plan de mejora continua']
-                ]
-            });
-
-            // GRÁFICO DE BARRAS DE PROGRESIÓN (5 PASOS) EN VECTORES NATIVOS
-            let yChart = doc.lastAutoTable.finalY + 15;
-            doc.setFontSize(11);
-            doc.setFont(undefined, 'bold');
-            doc.text("CURVA COMPARATIVA DE REDUCCIÓN DE RIESGO POR PASO", 105, yChart, { align: 'center' });
-            yChart += 6;
-
-            const stepsData = [
-                { label: "Paso 1: Puro", val: avgR1, color: [220, 38, 38] },      // Rojo
-                { label: "Paso 2: Actual", val: avgR2, color: [234, 88, 12] },    // Naranja Oscuro
-                { label: "Paso 3: Admin", val: avgR3, color: [217, 119, 6] },     // Ambar
-                { label: "Paso 4: Ing.", val: avgR4, color: [202, 138, 4] },      // Amarillo
-                { label: "Paso 5: Ideal", val: avgR5, color: [22, 163, 74] }       // Verde
-            ];
-
-            // Encontrar el valor máximo de promedio para ajustar la escala
-            let maxAvgVal = Math.max(avgR1, avgR2, avgR3, avgR4, avgR5, 10);
-            const chartHeight = 35;
-            const chartWidth = 160;
-            const startX = 25;
-
-            // Dibujar cuadrícula y fondo del gráfico
-            doc.setFillColor(248, 250, 252);
-            doc.rect(startX, yChart, chartWidth, chartHeight + 10, 'F');
-            doc.setDrawColor(226, 232, 240);
-            doc.line(startX, yChart + chartHeight, startX + chartWidth, yChart + chartHeight); // Línea eje X
-
-            const barW = 20;
-            const gap = 11;
-            let currentX = startX + 7;
-
-            stepsData.forEach((st, idx) => {
-                const normH = (st.val / maxAvgVal) * chartHeight;
-                
-                // Dibujar barra vectorizada
-                doc.setFillColor(st.color[0], st.color[1], st.color[2]);
-                doc.rect(currentX, yChart + chartHeight - normH, barW, normH, 'F');
-
-                // Dibujar valor sobre la barra
-                doc.setFontSize(7.5);
-                doc.setFont(undefined, 'bold');
-                doc.setTextColor(50, 50, 50);
-                doc.text(st.val.toFixed(1), currentX + (barW/2), yChart + chartHeight - normH - 2, { align: 'center' });
-
-                // Dibujar etiqueta debajo de la barra
-                doc.setFontSize(7);
-                doc.setFont(undefined, 'normal');
-                doc.text(st.label, currentX + (barW/2), yChart + chartHeight + 4, { align: 'center' });
-
-                currentX += barW + gap;
-            });
-
-            doc.setTextColor(0, 0, 0);
-
-            // Firmas al pie de la primera página
-            const sigY = 250;
-            doc.setDrawColor(200, 200, 200);
-            doc.line(20, sigY, 70, sigY);
-            doc.line(140, sigY, 190, sigY);
-
-            doc.setFontSize(7.5);
-            doc.text("Responsable del Análisis", 45, sigY + 4, { align: 'center' });
-            doc.text(info.responsable, 45, sigY + 8, { align: 'center' });
-
-            doc.text("EHS / Gerencia de Planta", 165, sigY + 4, { align: 'center' });
-            doc.text("Sello de Aprobación KCM", 165, sigY + 8, { align: 'center' });
-
-            // Pie de página de la primera hoja
-            doc.setFontSize(8);
-            doc.setFont(undefined, 'italic');
-            doc.text("Este documento cumple con los lineamientos de Seguridad Industrial y Salud Ocupacional de Kimberly-Clark.", 105, 285, { align: 'center' });
-
-            // ==========================================
-            // PÁGINAS SIGUIENTES: DETALLE DE AUDITORÍA
-            // ==========================================
-            doc.addPage();
-            header();
-            yPos = 40;
-
-            if(peligrosPreOp.length > 0) {
-                doc.autoTable({
-                    startY: yPos,
-                    theme: 'grid',
-                    headStyles: { fillColor: [0, 102, 204], textColor: [255, 255, 255] },
-                    head: [['FASE DE DISEÑO / PRE-OPERACIÓN (Previo a puesta en marcha)']],
-                    body: [['Registro de consideraciones de seguridad desde la concepción del proyecto.']]
-                });
-                yPos = doc.lastAutoTable.finalY + 5;
-
-                const bodyPreOp = peligrosPreOp.map((p, i) => [
-                    `#${i+1}`, 
-                    `Peligro: ${p.peligro}\nEscenario: ${p.escenario}\nAcciones: ${p.acciones}`
-                ]);
-
-                doc.autoTable({
-                    startY: yPos,
-                    theme: 'striped',
-                    styles: { fontSize: 8 },
-                    head: [['No.', 'Riesgos previos a operación']],
-                    body: bodyPreOp
-                });
-                yPos = doc.lastAutoTable.finalY + 10;
-            }
-
-            peligros.forEach((p, index) => {
-                if (!p.peligros_p1 || p.peligros_p1.length === 0) return;
-                
-                const c = getProgressionDeRiesgo(p.peligros_p1[0], p.regla_oro, p.factibilidad_ing, p.controles_admin);
-                
-                if (yPos > 210) { 
-                    doc.addPage(); 
-                    header(); 
-                    yPos = 40; 
-                }
-
-                // Resúmenes técnicos formateados de cada paso
-                const txtPeligrosP1 = p.peligros_p1.map((sd, i) => 
-                    `[Paso 1 - Peligro Puro] Categoría: ${sd.categoria}\n  Riesgo: ${sd.escenario}`
-                ).join('\n\n');
-
-                const txtProgresionValores = p.peligros_p1.map((sd, i) => {
-                    const r = getProgressionDeRiesgo(sd, p.regla_oro, p.factibilidad_ing, p.controles_admin);
-                    return `• R1: Puro = ${r.R1.toFixed(1)} (${r.T1.label})\n• R2: Actual = ${r.R2.toFixed(1)} (${r.T2.label})\n• R3: Admin = ${r.R3.toFixed(1)} (${r.T3.label})\n• R4: Ingeniería = ${r.R4.toFixed(1)} (${r.T4.label})\n• R5: Ideal = ${r.R5.toFixed(1)} (${r.T5.label})`;
-                }).join('\n\n');
-
-                const txtSeguridadFuncional = p.peligros_p1.map((sd, i) => {
-                    const r = getProgressionDeRiesgo(sd, p.regla_oro, p.factibilidad_ing, p.controles_admin);
-                    return `SIL Requerido: ${r.seguridad.sil} / PL: ${r.seguridad.pl} (Clasif: ${r.claseSev})`;
-                }).join('\n');
-
-                let txtControles = "No se registraron controles administrativos o complementarios.";
-                if (p.controles_admin && p.controles_admin.length > 0) {
-                    txtControles = p.controles_admin.map((ctrl, i) => 
-                        `[${i+1}] ${ctrl.tipo}:\n  Control: ${ctrl.descripcion}\n  Avance: ${ctrl.porcentaje}% | Resp: ${ctrl.responsable} | Fecha: ${ctrl.fecha}`
-                    ).join('\n\n');
-                }
-
-                const factibilidadTxt = p.factibilidad_ing === "si" 
-                    ? "SÍ, es factible implementar ingeniería estándar de protección." 
-                    : "NO, no es factible implementar ingeniería estándar de protección.";
-
-                let txtSoluciones = "No aplica (se determinó que la solución de ingeniería NO es factible).";
-                if (p.factibilidad_ing === "si") {
-                    if (p.soluciones_ing && p.soluciones_ing.length > 0) {
-                        txtSoluciones = p.soluciones_ing.map((sol, i) => 
-                            `[${i+1}] Solución: ${sol.descripcion}\n  ¿Eliminará/Mitigará?: ${sol.mitiga}`
-                        ).join('\n\n');
-                    } else {
-                        txtSoluciones = "No se registraron soluciones de ingeniería.";
-                    }
-                }
-
-                let txtMedidasDiseno = "No se registraron medidas de diseño ideal.";
-                if (p.medidas_diseno && p.medidas_diseno.length > 0) {
-                    txtMedidasDiseno = p.medidas_diseno.map((m, i) => {
-                        const invFormateada = Number(m.inversion).toLocaleString('es-MX', {
-                            style: 'currency',
-                            currency: 'MXN'
-                        });
-                        return `[${i+1}] Medida: ${m.descripcion}\n  Inversión Estimada: ${invFormateada} | Fecha: ${m.fecha} | Estatus: ${m.estatus}`;
-                    }).join('\n\n');
-                }
-
-                // Nota para re-direccionar al anexo fotográfico
-                const txtAnexoRef = `EVIDENCIA DE CAMPO:\nVer Registro Fotográfico en la sección de Anexo al final del PDF (Página de Anexos).`;
-
-                doc.autoTable({
-                    startY: yPos,
-                    theme: 'grid',
-                    headStyles: { fillColor: [0, 51, 153], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 9.5 },
-                    styles: { fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
-                    columnStyles: { 0: { cellWidth: 45, fontStyle: 'bold', fillColor: [245, 247, 250] } },
-                    body: [
-                        [{ content: `Análisis Detallado de Riesgos - Escenario #${index + 1}`, colSpan: 2, styles: { fillColor: [0, 51, 153], textColor: [255, 255, 255], fontSize: 10, fontStyle: 'bold' } }],
-                        ['Paso 1: Peligro Puro', txtPeligrosP1],
-                        ['Evolución de Riesgo (5 Pasos)', txtProgresionValores],
-                        ['Paso 2: Protección Actual', `Estado actual de las guardas:\n${p.guardas || "N/A"}\n\nEvaluación de la Regla de Oro:\n${c.reglaTxt}`],
-                        ['Seguridad Funcional', txtSeguridadFuncional],
-                        ['Paso 3: Controles Admin.', `Factibilidad de Ingeniería: ${factibilidadTxt}\n\n${txtControles}`],
-                        ['Paso 4: Solución Ingeniería', txtSoluciones],
-                        ['Paso 5: Diseño Ideal', txtMedidasDiseno],
-                        ['Anexo Fotográfico', txtAnexoRef]
-                    ]
-                });
-                yPos = doc.lastAutoTable.finalY + 10;
-            });
-
-            // ==========================================================
-            // SECCIÓN FINAL: ANEXO DE EVIDENCIA FOTOGRÁFICA REORGANIZADO
-            // ==========================================================
-            doc.addPage();
-            header();
-            
-            doc.setFontSize(13);
-            doc.setFont(undefined, 'bold');
-            doc.text("ANEXO: REGISTRO FOTOGRÁFICO DE EVIDENCIA", 105, 45, { align: 'center' });
-            
-            let anexY = 55;
-            let photoCountOnPage = 0;
-
-            peligros.forEach((p, index) => {
-                if (p.foto && p.foto.src) {
-                    if (photoCountOnPage === 2) {
-                        doc.addPage();
-                        header();
-                        doc.setFontSize(13);
-                        doc.setFont(undefined, 'bold');
-                        doc.text("ANEXO: REGISTRO FOTOGRÁFICO DE EVIDENCIA (Cont.)", 105, 45, { align: 'center' });
-                        anexY = 55;
-                        photoCountOnPage = 0;
-                    }
-
-                    // Contenedor estético (Card)
-                    doc.setFillColor(248, 250, 252);
-                    doc.setDrawColor(226, 232, 240);
-                    doc.rect(15, anexY, 180, 100, 'DF');
-
-                    // Título de la tarjeta
-                    doc.setFontSize(10);
-                    doc.setFont(undefined, 'bold');
-                    doc.setTextColor(0, 51, 153);
-                    doc.text(`EVIDENCIA FOTOGRÁFICA DEL ESCENARIO #${index + 1}`, 20, anexY + 7);
-
-                    // Información del peligro
-                    doc.setFontSize(8);
-                    doc.setFont(undefined, 'normal');
-                    doc.setTextColor(50, 50, 50);
-                    
-                    const p1_desc_cleaned = p.peligros_p1[0].escenario.substring(0, 100) + "...";
-                    doc.text(`Categoría: ${p.categoria}`, 20, anexY + 13);
-                    doc.text(`Riesgo: ${p.peligros_p1[0].escenario.length > 80 ? p1_desc_cleaned : p.peligros_p1[0].escenario}`, 20, anexY + 17);
-                    
-                    // Valores de riesgo inicial y final como progresión en la tarjeta
-                    const c_val = getProgressionDeRiesgo(p.peligros_p1[0], p.regla_oro, p.factibilidad_ing, p.controles_admin);
-                    doc.text(`Progreso de Mitigación: Riesgo Puro ${c_val.R1.toFixed(1)}  -->  Riesgo Mitigado Ideal: ${c_val.R5.toFixed(1)}`, 20, anexY + 22);
-
-                    // Espacio para la foto
-                    const boxX = 20;
-                    const boxY = anexY + 25;
-                    const boxW = 170;
-                    const boxH = 70;
-
-                    // Cuadro de borde de la foto
-                    doc.setDrawColor(200, 200, 200);
-                    doc.rect(boxX, boxY, boxW, boxH, 'D');
-
-                    // Ajustar la proporción de aspecto (Aspect Ratio) de la fotografía nativamente
-                    const imgAspect = p.foto.aspect || 1;
-                    const padding = 2;
-                    const innerW = boxW - (padding * 2);
-                    const innerH = boxH - (padding * 2);
-
-                    let drawW = innerW;
-                    let drawH = innerW / imgAspect;
-
-                    if (drawH > innerH) {
-                        drawH = innerH;
-                        drawW = innerH * imgAspect;
-                    }
-
-                    const offsetX = (innerW - drawW) / 2;
-                    const offsetY = (innerH - drawH) / 2;
-
+        // ==========================================
+        // ELIMINACIÓN DE REGISTROS EN LA NUBE
+        // ==========================================
+        function deleteRecord(id) {
+            openConfirmModal(
+                'Eliminar registro',
+                '¿Deseas eliminar este reporte de la nube? Esta acción no se puede deshacer para ningún usuario.',
+                async () => {
                     try {
-                        doc.addImage(
-                            p.foto.src,
-                            'JPEG',
-                            boxX + padding + offsetX,
-                            boxY + padding + offsetY,
-                            drawW,
-                            drawH
-                        );
-                    } catch (err) {
-                        console.error("Error al renderizar foto en el anexo:", err);
+                        await deleteDoc(doc(ordersCollection, id));
+                        showToast('Registro eliminado de la nube.', 'info');
+                    } catch (error) {
+                        console.error('Error al eliminar:', error);
+                        showToast('No se pudo eliminar el registro.', 'error');
                     }
-
-                    anexY += 110;
-                    photoCountOnPage++;
                 }
-            });
-
-            doc.save(`Reporte_Riesgos_KCM_${info.id}.pdf`);
+            );
         }
 
-        document.querySelectorAll('input[name="condicion"]').forEach(radio => {
-            radio.addEventListener('change', updateUI);
-        });
+        function confirmClearAll() {
+            if (records.length === 0) return;
+            openConfirmModal(
+                'Vaciar toda la bitácora en la nube',
+                `Se eliminarán permanentemente los ${records.length} registros almacenados en la base de datos compartida.`,
+                async () => {
+                    try {
+                        const deletePromises = records.map(r => deleteDoc(doc(ordersCollection, r.id)));
+                        await Promise.all(deletePromises);
+                        showToast('Todos los registros han sido eliminados.', 'info');
+                    } catch (error) {
+                        console.error('Error al vaciar registros:', error);
+                        showToast('Error al vaciar la base de datos.', 'error');
+                    }
+                }
+            );
+        }
 
-        updateUI();
+        // ==========================================
+        // RENDERIZADO DE INTERFAZ E HISTORIAL
+        // ==========================================
+        function renderRecords() {
+            const listContainer = document.getElementById('records-list');
+            const emptyState = document.getElementById('empty-state');
+            const btnClearAll = document.getElementById('btn-clear-all');
+
+            const searchTerm = document.getElementById('search-input').value.toLowerCase().trim();
+            const severityFilter = document.getElementById('filter-severity').value;
+            const statusFilter = document.getElementById('filter-status').value;
+
+            updateStats();
+
+            if (records.length > 0 && activeRole === 'Seguridad') {
+                btnClearAll.classList.remove('hidden');
+            } else {
+                btnClearAll.classList.add('hidden');
+            }
+
+            const filtered = records.filter(rec => {
+                const areaText = rec.area || '';
+                const otText = rec.workOrder || '';
+                const supText = rec.supervisor || '';
+                const matchesSearch =
+                    (rec.forkliftId || '').toLowerCase().includes(searchTerm) ||
+                    otText.toLowerCase().includes(searchTerm) ||
+                    areaText.toLowerCase().includes(searchTerm) ||
+                    supText.toLowerCase().includes(searchTerm) ||
+                    (rec.description || '').toLowerCase().includes(searchTerm) ||
+                    (rec.operator || '').toLowerCase().includes(searchTerm);
+                const matchesSeverity = severityFilter === 'ALL' || rec.severity === severityFilter;
+                const matchesStatus = statusFilter === 'ALL'
+                    ? true
+                    : statusFilter === 'Pendiente'
+                        ? (rec.status === 'Pendiente' || rec.status === 'Refutado')
+                        : rec.status === statusFilter;
+                return matchesSearch && matchesSeverity && matchesStatus;
+            });
+
+            if (filtered.length === 0) {
+                listContainer.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            listContainer.innerHTML = filtered.map(rec => {
+                const badgeStyles = getSeverityBadge(rec.severity);
+                const isClosed = rec.status === 'Cerrado';
+                const isRefuted = rec.status === 'Refutado';
+                const canClose = !isClosed && (activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
+                const canReceive = !isClosed && !rec.receivedByWorkshop && (activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
+                const canRefute = isClosed && activeRole === 'Seguridad';
+                const hasRefutations = Array.isArray(rec.refutations) && rec.refutations.length > 0;
+
+                const statusBadgeHTML = isClosed
+                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                           <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> CERRADO
+                       </span>`
+                    : isRefuted
+                        ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                               <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> REFUTADO POR EHS
+                           </span>`
+                        : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                               <i data-lucide="clock" class="w-3.5 h-3.5"></i> ABIERTO
+                           </span>`;
+
+                return `
+                <div class="p-4 sm:p-5 rounded-2xl border ${isClosed ? 'bg-slate-50/90 border-emerald-200/80' : isRefuted ? 'bg-rose-50/30 border-rose-300 shadow-sm' : 'bg-white border-slate-200 shadow-sm'} transition-all">
+                    <!-- Cabecera de tarjeta -->
+                    <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white tracking-wide">
+                                <i data-lucide="truck" class="w-3.5 h-3.5 text-amber-400"></i>
+                                ${escapeHTML(rec.forkliftId)}
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-indigo-600"></i>
+                                OT: ${escapeHTML(rec.workOrder || 'S/N')}
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                                <i data-lucide="warehouse" class="w-3.5 h-3.5 text-sky-600"></i>
+                                ${escapeHTML(rec.area || 'Sin área')}
+                            </span>
+                            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${badgeStyles}">
+                                ${escapeHTML(rec.severity)}
+                            </span>
+                            ${statusBadgeHTML}
+                        </div>
+
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            ${canReceive ? `
+                                <button onclick="markReceivedByWorkshop('${rec.id}')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors">
+                                    <i data-lucide="inbox" class="w-3.5 h-3.5"></i>
+                                    <span>Recibir en Taller</span>
+                                </button>
+                            ` : ''}
+                            ${canClose ? `
+                                <button onclick="openClosureModal('${rec.id}')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
+                                    <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                                    <span>Cerrar Falla y Firmar</span>
+                                </button>
+                            ` : ''}
+                            ${canRefute ? `
+                                <button onclick="openRefuteModal('${rec.id}')"
+                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-colors">
+                                    <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                                    <span>Refutar Compostura</span>
+                                </button>
+                            ` : ''}
+                            ${activeRole === 'Seguridad' ? `
+                                <button onclick="deleteRecord('${rec.id}')" title="Eliminar registro"
+                                    class="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    <!-- Descripción del hallazgo -->
+                    <p class="text-sm text-slate-800 leading-relaxed mb-3 bg-slate-50/80 p-3 rounded-xl border border-slate-100">
+                        ${escapeHTML(rec.description)}
+                    </p>
+
+                    <!-- Historial de Refutaciones por Seguridad (EHS) si existen -->
+                    ${hasRefutations ? `
+                        <div class="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2 text-xs">
+                            <div class="flex items-center gap-1.5 font-bold text-rose-900">
+                                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+                                <span>OBSERVACIONES DE REFUTACIÓN — SEGURIDAD (EHS) (${rec.refutations.length})</span>
+                            </div>
+                            ${rec.refutations.map((ref, idx) => `
+                                <div class="pl-3 border-l-2 border-rose-400 text-rose-950 space-y-0.5">
+                                    <p><span class="font-semibold">Refutación #${idx + 1} (${escapeHTML(ref.refutedAt)}):</span> ${escapeHTML(ref.reason)}</p>
+                                    <p class="text-[11px] text-rose-700">Verificado por: ${escapeHTML(ref.inspector)} ${ref.previousClosure ? `| Cierre rechazado de: ${escapeHTML(ref.previousClosure.mechanicName)} (#${escapeHTML(ref.previousClosure.workerNumber)})` : ''}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+
+                    <!-- Estado de recepción en taller -->
+                    ${!isClosed ? `
+                        <div class="mb-3 flex items-center gap-2 text-xs ${rec.receivedByWorkshop ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-slate-500 bg-slate-100 border-slate-200'} px-3 py-1.5 rounded-lg border w-fit">
+                            <i data-lucide="${rec.receivedByWorkshop ? 'check-circle' : 'hourglass'}" class="w-3.5 h-3.5"></i>
+                            <span>${rec.receivedByWorkshop ? `Recibido por Taller Mecánico el ${escapeHTML(rec.receivedAt)}` : (isRefuted ? 'Devuelto a Taller Mecánico por refutación EHS — Pendiente de recepción' : 'Pendiente de recepción en Taller Mecánico')}</span>
+                        </div>
+                    ` : ''}
+
+                    <!-- Bloque de Cierre Firmado por Taller Mecánico -->
+                    ${isClosed && rec.closure ? `
+                        <div class="mb-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="space-y-1 text-xs">
+                                <div class="flex items-center gap-1.5 font-bold text-emerald-900">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                                    <span>CERRADO POR MANTENIMIENTO AUTOMOTRIZ</span>
+                                </div>
+                                <p class="text-slate-700"><span class="font-semibold">Técnico:</span> ${escapeHTML(rec.closure.mechanicName)} &bull; <span class="font-semibold">No. Trabajador:</span> ${escapeHTML(rec.closure.workerNumber)}</p>
+                                <p class="text-slate-600"><span class="font-semibold">Trabajo realizado:</span> ${escapeHTML(rec.closure.notes)}</p>
+                                <p class="text-slate-500"><span class="font-semibold">Fecha de cierre:</span> ${escapeHTML(rec.closure.closedAt)}</p>
+                            </div>
+                            <div class="bg-white border border-emerald-200 rounded-lg p-2 flex flex-col items-center shrink-0">
+                                <img src="${rec.closure.signatureDataUrl}" alt="Firma de cierre" class="h-12 w-32 object-contain">
+                                <span class="text-[10px] text-slate-400 border-t border-slate-100 w-full text-center pt-0.5 mt-0.5">Firma Autorizada</span>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <!-- Pie de tarjeta: Supervisor, Operador, Turno y Fecha -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs text-slate-500">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="inline-flex items-center gap-1 font-medium text-slate-700">
+                                <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-400"></i>
+                                Sup: ${escapeHTML(rec.supervisor || 'No especificado')}
+                            </span>
+                            <span class="inline-flex items-center gap-1">
+                                <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
+                                Op: ${escapeHTML(rec.operator)}
+                            </span>
+                            <span class="inline-flex items-center gap-1">
+                                <i data-lucide="sun-moon" class="w-3.5 h-3.5 text-slate-400"></i>
+                                ${escapeHTML(rec.shift)}
+                            </span>
+                        </div>
+                        <span class="inline-flex items-center gap-1 font-medium text-slate-400">
+                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                            ${escapeHTML(rec.formattedDate)}
+                        </span>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function updateStats() {
+            const pendingCount = records.filter(r => r.status === 'Pendiente' || r.status === 'Refutado').length;
+            const closedCount = records.filter(r => r.status === 'Cerrado').length;
+            const criticalCount = records.filter(r => r.severity === 'Crítica').length;
+
+            const statTotal = document.getElementById('stat-total');
+            const statPending = document.getElementById('stat-pending');
+            const statClosed = document.getElementById('stat-closed');
+            const statCritical = document.getElementById('stat-critical');
+            const tabBadge = document.getElementById('tab-badge-pending');
+
+            if (statTotal) statTotal.textContent = records.length;
+            if (statPending) statPending.textContent = pendingCount;
+            if (statClosed) statClosed.textContent = closedCount;
+            if (statCritical) statCritical.textContent = criticalCount;
+            if (tabBadge) tabBadge.textContent = pendingCount;
+        }
+
+        function getSeverityBadge(severity) {
+            switch (severity) {
+                case 'Crítica':
+                    return 'bg-red-50 text-red-700 border-red-200';
+                case 'Media':
+                    return 'bg-amber-50 text-amber-700 border-amber-200';
+                default:
+                    return 'bg-blue-50 text-blue-700 border-blue-200';
+            }
+        }
+
+        // ==========================================
+        // EXPORTACIÓN A PDF (jsPDF + AutoTable)
+        // ==========================================
+        function getKCLogoDataURL() {
+            return new Promise((resolve) => {
+                const svgString = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+                    <rect width="200" height="200" rx="28" fill="#f5f5f5"/>
+                    <defs>
+                        <radialGradient id="topBlueGrad" cx="50%" cy="20%" r="70%">
+                            <stop offset="0%" stop-color="#14349c"/>
+                            <stop offset="100%" stop-color="#05136b"/>
+                        </radialGradient>
+                    </defs>
+                    <path d="M 88,16 C 65,24 44,39 24,54 L 54,71 C 61,65 69,60 77,57 C 72,49 71,38 75,28 C 78,22 83,18 88,16 Z" fill="url(#topBlueGrad)"/>
+                    <path d="M 112,16 C 135,24 156,39 176,54 L 146,71 C 139,65 131,60 123,57 C 128,49 129,38 125,28 C 122,22 117,18 112,16 Z" fill="url(#topBlueGrad)"/>
+                    <circle cx="100" cy="35" r="20" fill="#061673"/>
+                    <path d="M 24,54 L 54,71 L 54,104 C 45,103 36,106 30,113 C 25,118 23,124 23,131 C 22,105 23,79 24,54 Z" fill="#0d8ec7"/>
+                    <path d="M 41,155 C 49,158 59,156 66,149 L 100,168 L 100,192 C 77,180 57,168 41,155 Z" fill="#0d8ec7"/>
+                    <circle cx="48" cy="132" r="20" fill="#0d8ec7"/>
+                    <path d="M 176,54 L 146,71 L 146,104 C 155,103 164,106 170,113 C 175,118 177,124 177,131 C 178,105 177,79 176,54 Z" fill="#094b8c"/>
+                    <path d="M 159,155 C 151,158 141,156 134,149 L 100,168 L 100,192 C 123,180 143,168 159,155 Z" fill="#094b8c"/>
+                    <circle cx="152" cy="132" r="20" fill="#094b8c"/>
+                    <circle cx="100" cy="100" r="30.5" fill="none" stroke="#537cb3" stroke-width="3.2"/>
+                    <path d="M 94.5,77 H 105.5 V 95 C 107.5,87 113.5,83 125.5,83 V 91.5 C 117.5,91.5 113.5,94.5 113.5,100 C 113.5,105.5 117.5,108.5 125.5,108.5 V 117 C 113.5,117 107.5,113 105.5,105 V 123 H 94.5 V 105 C 92.5,113 86.5,117 74.5,117 V 108.5 C 82.5,108.5 86.5,105.5 86.5,100 C 86.5,94.5 82.5,91.5 74.5,91.5 V 83 C 86.5,83 92.5,87 94.5,95 Z" fill="#f5f5f5" stroke="#537cb3" stroke-width="3" stroke-linejoin="miter"/>
+                </svg>`;
+
+                const img = new Image();
+                const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+                const url = URL.createObjectURL(svgBlob);
+
+                img.onload = function () {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 400;
+                    canvas.height = 400;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, 400, 400);
+                    URL.revokeObjectURL(url);
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                img.src = url;
+            });
+        }
+
+        async function exportToPDF() {
+            if (records.length === 0) {
+                showToast('No hay registros para exportar a PDF.', 'error');
+                return;
+            }
+
+            const exportFilter = document.getElementById('pdf-export-filter').value;
+            let recordsToExport = records;
+            let reportFilterLabel = 'Historial Completo';
+            let fileSuffix = 'Completo';
+
+            if (exportFilter === 'OPEN') {
+                recordsToExport = records.filter(r => r.status === 'Pendiente' || r.status === 'Refutado');
+                reportFilterLabel = 'Solo Órdenes Abiertas / En Taller';
+                fileSuffix = 'Abiertas';
+            } else if (exportFilter === 'CLOSED') {
+                recordsToExport = records.filter(r => r.status === 'Cerrado');
+                reportFilterLabel = 'Solo Órdenes Cerradas (Firmadas)';
+                fileSuffix = 'Cerradas';
+            }
+
+            if (recordsToExport.length === 0) {
+                showToast(`No hay registros en la categoría "${reportFilterLabel}" para descargar.`, 'error');
+                return;
+            }
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+                const now = new Date();
+                const exportDateStr = formatDateTime(now);
+                const logoDataUrl = await getKCLogoDataURL();
+
+                // Encabezado corporativo
+                doc.setFillColor(15, 23, 42);
+                doc.rect(0, 0, 297, 30, 'F');
+
+                doc.setFillColor(23, 148, 203);
+                doc.rect(0, 30, 297, 1.5, 'F');
+
+                doc.addImage(logoDataUrl, 'PNG', 12, 4, 22, 22);
+
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(15);
+                doc.setFont('helvetica', 'bold');
+                doc.text('KIMBERLY-CLARK DE MÉXICO — PLANTA BAJÍO', 39, 12);
+
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(125, 211, 252);
+                doc.text(`Reporte de Preusos y Órdenes de Trabajo — ${reportFilterLabel}`, 39, 18.5);
+
+                const openCount = recordsToExport.filter(r => r.status === 'Pendiente' || r.status === 'Refutado').length;
+                const closedCount = recordsToExport.filter(r => r.status === 'Cerrado').length;
+
+                doc.setFontSize(8.5);
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(203, 213, 225);
+                doc.text(`Seguridad (EHS)  |  Emisión: ${exportDateStr}  |  Registros en reporte: ${recordsToExport.length}  |  Abiertas/Refutadas: ${openCount}  |  Cerradas: ${closedCount}`, 39, 25);
+
+                const tableColumns = [
+                    'Fecha / Unidad',
+                    'No. OT',
+                    'Área / Supervisor',
+                    'Prioridad / Estatus',
+                    'Falla u Observación',
+                    'Cierre Taller Mecánico / Refutación EHS',
+                    'Firma'
+                ];
+
+                const tableRows = recordsToExport.map(r => {
+                    let closureText = r.closure
+                        ? `${r.closure.mechanicName}\nNo. Trab: ${r.closure.workerNumber}\nFecha: ${r.closure.closedAt}\n${r.closure.notes}`
+                        : (r.receivedByWorkshop ? `Recibido en Taller\n(${r.receivedAt})` : 'Pendiente de atención');
+
+                    if (Array.isArray(r.refutations) && r.refutations.length > 0) {
+                        const lastRef = r.refutations[r.refutations.length - 1];
+                        closureText += `\n[REFUTADO EHS (${r.refutations.length})]: ${lastRef.reason} (${lastRef.inspector})`;
+                    }
+
+                    return [
+                        `${r.formattedDate}\nUnidad: ${r.forkliftId}`,
+                        r.workOrder || 'S/N',
+                        `${r.area || 'N/A'}\nSup: ${r.supervisor || 'N/A'}`,
+                        `${r.severity}\n[${r.status.toUpperCase()}]`,
+                        r.description,
+                        closureText,
+                        '' // Espacio reservado para dibujar la imagen de la firma
+                    ];
+                });
+
+                doc.autoTable({
+                    head: [tableColumns],
+                    body: tableRows,
+                    startY: 36,
+                    theme: 'grid',
+                    styles: {
+                        font: 'helvetica',
+                        fontSize: 8,
+                        cellPadding: 2.8,
+                        textColor: [30, 41, 59],
+                        lineColor: [226, 232, 240],
+                        lineWidth: 0.2,
+                        valign: 'middle',
+                        minCellHeight: 16
+                    },
+                    headStyles: {
+                        fillColor: [12, 35, 131],
+                        textColor: [255, 255, 255],
+                        fontStyle: 'bold',
+                        halign: 'left',
+                        minCellHeight: 9
+                    },
+                    columnStyles: {
+                        0: { cellWidth: 32 },
+                        1: { cellWidth: 24, fontStyle: 'bold' },
+                        2: { cellWidth: 38 },
+                        3: { cellWidth: 25 },
+                        4: { cellWidth: 'auto' },
+                        5: { cellWidth: 48 },
+                        6: { cellWidth: 28 }
+                    },
+                    didParseCell: function (data) {
+                        if (data.section === 'body' && data.column.index === 3) {
+                            if (data.cell.raw.includes('REFUTADO') || data.cell.raw.includes('Crítica')) {
+                                data.cell.styles.textColor = [185, 28, 28];
+                                data.cell.styles.fontStyle = 'bold';
+                            } else if (data.cell.raw.includes('CERRADO')) {
+                                data.cell.styles.textColor = [4, 120, 87];
+                                data.cell.styles.fontStyle = 'bold';
+                            }
+                        }
+                    },
+                    didDrawCell: function (data) {
+                        // Dibujar imagen de firma en la columna 6 si el registro está cerrado
+                        if (data.section === 'body' && data.column.index === 6) {
+                            const rec = recordsToExport[data.row.index];
+                            if (rec && rec.closure && rec.closure.signatureDataUrl) {
+                                const imgWidth = 24;
+                                const imgHeight = 11;
+                                const x = data.cell.x + (data.cell.width - imgWidth) / 2;
+                                const y = data.cell.y + (data.cell.height - imgHeight) / 2;
+                                doc.addImage(rec.closure.signatureDataUrl, 'PNG', x, y, imgWidth, imgHeight);
+                            }
+                        }
+                    },
+                    didDrawPage: function (data) {
+                        const pageCount = doc.internal.getNumberOfPages();
+                        doc.setFontSize(8);
+                        doc.setTextColor(148, 163, 184);
+                        doc.text(
+                            `Página ${data.pageNumber} de ${pageCount} - Kimberly-Clark de México Planta Bajío | ${reportFilterLabel} | Seguridad (EHS)`,
+                            14,
+                            doc.internal.pageSize.height - 8
+                        );
+                    }
+                });
+
+                const fileDate = now.toISOString().slice(0, 10);
+                doc.save(`KCM_Bajio_OT_${fileSuffix}_${fileDate}.pdf`);
+                showToast(`Reporte PDF (${reportFilterLabel}) descargado correctamente.`, 'success');
+
+            } catch (error) {
+                console.error('Error al generar PDF:', error);
+                showToast('Ocurrió un error al generar el archivo PDF.', 'error');
+            }
+        }
+
+        // ==========================================
+        // UTILIDADES (FECHAS, NOTIFICACIONES, MODAL)
+        // ==========================================
+        function formatDateTime(date) {
+            const pad = (n) => n.toString().padStart(2, '0');
+            return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // Sistema de notificaciones tipo Toast (sin alert)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+
+            const styles = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-red-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+
+            const icons = {
+                success: 'check-circle',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            toast.className = `toast-enter pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+                <span class="flex-grow">${escapeHTML(message)}</span>
+            `;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3200);
+        }
+
+        // Sistema de confirmación modal (sin confirm)
+        function openConfirmModal(title, message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const titleEl = document.getElementById('modal-title');
+            const msgEl = document.getElementById('modal-message');
+            const btnCancel = document.getElementById('modal-cancel');
+            const btnConfirm = document.getElementById('modal-confirm');
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                btnConfirm.onclick = null;
+                btnCancel.onclick = null;
+            };
+
+            btnCancel.onclick = closeModal;
+            btnConfirm.onclick = () => {
+                closeModal();
+                onConfirm();
+            };
+        }
+
+        // Exponer funciones al ámbito global para eventos onclick en HTML
+        window.openAuthModal = openAuthModal;
+        window.cancelRoleSwitch = cancelRoleSwitch;
+        window.switchTab = switchTab;
+        window.markReceivedByWorkshop = markReceivedByWorkshop;
+        window.openClosureModal = openClosureModal;
+        window.closeClosureModal = closeClosureModal;
+        window.clearSignature = clearSignature;
+        window.openRefuteModal = openRefuteModal;
+        window.closeRefuteModal = closeRefuteModal;
+        window.deleteRecord = deleteRecord;
+        window.confirmClearAll = confirmClearAll;
+        window.exportToPDF = exportToPDF;
     </script>
 </body>
 </html>
