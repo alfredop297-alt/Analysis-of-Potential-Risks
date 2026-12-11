@@ -3,73 +3,72 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Control de Preuso y Fallas - Montacargas</title>
-    <!-- Tailwind CSS para diseño moderno y responsivo -->
+    <title>Control de Preuso y Fallas - Montacargas | Kimberly-Clark de México</title>
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Fonts: Inter -->
+    <!-- Fuente Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Lucide Icons para iconografía limpia -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- jsPDF y jsPDF-AutoTable para generación de reportes PDF profesionales -->
+    <!-- Librerías jsPDF y AutoTable -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
-
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <!-- Iconos Lucide -->
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
     <style>
         body {
             font-family: 'Inter', sans-serif;
             background-color: #f8fafc;
         }
-        /* Animaciones suaves para notificaciones */
         @keyframes slideIn {
-            from { transform: translateY(-100%); opacity: 0; }
+            from { transform: translateY(-16px); opacity: 0; }
             to { transform: translateY(0); opacity: 1; }
         }
         .toast-enter {
-            animation: slideIn 0.3s ease-out forwards;
+            animation: slideIn 0.25s ease-out forwards;
         }
-        /* Estilo para el lienzo de firma digital */
         #signature-pad {
             touch-action: none;
             cursor: crosshair;
         }
     </style>
 </head>
-<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+<body class="text-slate-800 min-h-screen flex flex-col">
 
-    <!-- Contenedor de Notificaciones (Reemplazo seguro de alert/confirm) -->
+    <!-- Contenedor de Notificaciones Toast -->
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-    <!-- Modal de Confirmación Personalizado -->
-    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 border border-slate-100 transform transition-all">
+    <!-- Modal de Confirmación General -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 transform transition-all">
             <div class="flex items-center gap-3 text-amber-600 mb-3">
                 <div class="p-2 bg-amber-100 rounded-xl">
                     <i data-lucide="alert-triangle" class="w-6 h-6"></i>
                 </div>
                 <h3 id="modal-title" class="text-lg font-bold text-slate-900">Confirmar acción</h3>
             </div>
-            <p id="modal-message" class="text-slate-600 text-sm mb-6 leading-relaxed">¿Estás seguro de que deseas realizar esta acción?</p>
+            <p id="modal-message" class="text-sm text-slate-600 mb-6 leading-relaxed">
+                ¿Estás seguro de que deseas continuar?
+            </p>
             <div class="flex justify-end gap-3">
                 <button id="modal-cancel" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
                     Cancelar
                 </button>
                 <button id="modal-confirm" class="px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-red-600 hover:bg-red-700 shadow-sm transition-colors">
-                    Confirmar
+                    Eliminar
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- Modal de Cierre por Mantenimiento Automotriz / Taller Mecánico -->
+    <!-- Modal de Cierre por Mantenimiento Automotriz / Taller Mecánico o Cierre en Área -->
     <div id="close-fault-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200 my-8 transform transition-all">
             <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
                 <div class="flex items-center gap-3">
-                    <div class="p-2.5 bg-emerald-100 text-emerald-700 rounded-xl">
+                    <div id="close-modal-icon-box" class="p-2.5 bg-emerald-100 text-emerald-700 rounded-xl">
                         <i data-lucide="wrench" class="w-6 h-6"></i>
                     </div>
                     <div>
-                        <h3 class="text-lg font-bold text-slate-900">Cierre de Orden — Taller Mecánico</h3>
+                        <h3 id="close-modal-title" class="text-lg font-bold text-slate-900">Cierre de Falla — Taller Mecánico</h3>
                         <p id="close-modal-subtitle" class="text-xs text-slate-500">Montacargas # -- | OT: --</p>
                     </div>
                 </div>
@@ -80,11 +79,17 @@
 
             <form id="closure-form" class="space-y-4">
                 <input type="hidden" id="close-record-id">
+                <input type="hidden" id="close-fault-index">
+                <input type="hidden" id="close-mode" value="Taller">
+
+                <div id="close-mode-badge" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    Modalidad: Cierre en Taller Mecánico
+                </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="mech-name" class="block text-sm font-semibold text-slate-700 mb-1">
-                            Nombre del Técnico / Mecánico <span class="text-red-500">*</span>
+                            Nombre de Quien Cierra <span class="text-red-500">*</span>
                         </label>
                         <input type="text" id="mech-name" required placeholder="Nombre completo"
                             class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
@@ -100,9 +105,9 @@
 
                 <div>
                     <label for="closure-notes" class="block text-sm font-semibold text-slate-700 mb-1">
-                        Trabajo Realizado / Observaciones de Cierre
+                        Trabajo Realizado / Solución Aplicada <span class="text-red-500">*</span>
                     </label>
-                    <textarea id="closure-notes" rows="2" placeholder="Describe brevemente la reparación efectuada..."
+                    <textarea id="closure-notes" rows="2" required placeholder="Describe la reparación o ajuste efectuado..."
                         class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none resize-none"></textarea>
                 </div>
 
@@ -132,6 +137,142 @@
                     <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-colors flex items-center gap-2">
                         <i data-lucide="check-circle" class="w-4 h-4"></i>
                         <span>Registrar Cierre Oficial</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal para Mandar Falla a Espera (Falta de refacción / tiempo de entrega) -->
+    <div id="hold-fault-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-purple-200">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-purple-100 text-purple-700 rounded-xl">
+                        <i data-lucide="pause-circle" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-900">Mandar Falla a Espera</h3>
+                        <p id="hold-modal-subtitle" class="text-xs text-slate-500">Montacargas # -- | OT: --</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeHoldModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="hold-form" class="space-y-4">
+                <input type="hidden" id="hold-record-id">
+                <input type="hidden" id="hold-fault-index">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="hold-by-name" class="block text-sm font-semibold text-slate-700 mb-1">
+                            Responsable que Pone en Espera <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" id="hold-by-name" required placeholder="Nombre del técnico / supervisor"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-purple-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="hold-part-eta" class="block text-sm font-semibold text-slate-700 mb-1">
+                            Refacción / Tiempo Estimado
+                        </label>
+                        <input type="text" id="hold-part-eta" placeholder="Ej. Manguera alta presión / 3 días"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-purple-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="hold-reason" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Justificación de Espera <span class="text-red-500">*</span>
+                    </label>
+                    <textarea id="hold-reason" rows="3" required placeholder="Explica el motivo por el cual la falla queda en espera (ej. Falta de refacción en almacén, proveedor externo, programación de paro mayor)..."
+                        class="w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-purple-500 outline-none resize-none"></textarea>
+                </div>
+
+                <div class="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900">
+                    Esta falla saldrá de la bandeja de <strong>Pendientes</strong> y se mostrará en la sección <strong>En Espera</strong> hasta que se reactive o se cierre definitivamente.
+                </div>
+
+                <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closeHoldModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-purple-600 hover:bg-purple-700 shadow-sm transition-colors flex items-center gap-2">
+                        <i data-lucide="pause-circle" class="w-4 h-4"></i>
+                        <span>Confirmar En Espera</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Administración / Cambio de Contraseñas -->
+    <div id="password-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 bg-slate-900 text-sky-400 rounded-xl">
+                        <i data-lucide="key-round" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h3 id="pwd-modal-title" class="text-lg font-bold text-slate-900">Cambiar Contraseña</h3>
+                        <p id="pwd-modal-subtitle" class="text-xs text-slate-500">Actualización de credenciales en la nube</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closePasswordModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="password-change-form" class="space-y-4">
+                <div id="pwd-target-role-wrapper">
+                    <label for="pwd-target-role" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Perfil a Modificar
+                    </label>
+                    <select id="pwd-target-role"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-slate-800 outline-none">
+                        <option value="Supervisor">Supervisor de Área</option>
+                        <option value="Mantenimiento">Mantenimiento Automotriz (Taller)</option>
+                        <option value="Seguridad">Seguridad (EHS) — Administrador</option>
+                    </select>
+                </div>
+
+                <div id="pwd-current-wrapper">
+                    <label for="pwd-current-input" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Contraseña Actual <span class="text-red-500">*</span>
+                    </label>
+                    <input type="password" id="pwd-current-input" placeholder="Ingresa tu contraseña actual"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-800 outline-none">
+                </div>
+
+                <div>
+                    <label for="pwd-new-input" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Nueva Contraseña <span class="text-red-500">*</span>
+                    </label>
+                    <input type="password" id="pwd-new-input" required minlength="4" placeholder="Mínimo 4 caracteres"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-800 outline-none">
+                </div>
+
+                <div>
+                    <label for="pwd-confirm-input" class="block text-sm font-semibold text-slate-700 mb-1">
+                        Confirmar Nueva Contraseña <span class="text-red-500">*</span>
+                    </label>
+                    <input type="password" id="pwd-confirm-input" required minlength="4" placeholder="Repite la nueva contraseña"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-800 outline-none">
+                </div>
+
+                <div id="ehs-admin-hint" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                    <strong>Modo Administrador Seguridad (EHS):</strong> Puedes restablecer la contraseña de cualquier perfil directamente sin requerir su clave anterior.
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" onclick="closePasswordModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 shadow-sm transition-colors flex items-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>Guardar Contraseña</span>
                     </button>
                 </div>
             </form>
@@ -213,6 +354,7 @@
 
             <form id="refute-form" class="space-y-4">
                 <input type="hidden" id="refute-record-id">
+                <input type="hidden" id="refute-fault-index">
 
                 <div>
                     <label for="refute-inspector" class="block text-sm font-semibold text-slate-700 mb-1">
@@ -294,18 +436,26 @@
                         <span class="text-xs text-slate-400">Sesión:</span>
                         <span id="current-role-label" class="text-xs sm:text-sm font-bold text-white">Sin autenticar</span>
                     </div>
-                    <button type="button" onclick="openAuthModal(true)"
-                        class="ml-2 px-2.5 py-1 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-sky-300 rounded-lg transition-colors flex items-center gap-1">
-                        <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
-                        <span>Cambiar</span>
-                    </button>
+                    <div class="flex items-center gap-1.5 ml-2">
+                        <button type="button" onclick="openPasswordModal()" title="Cambiar contraseña o administrar claves"
+                            class="px-2.5 py-1 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-amber-300 rounded-lg transition-colors flex items-center gap-1">
+                            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                            <span id="btn-pwd-label">Clave</span>
+                        </button>
+                        <button type="button" onclick="openAuthModal(true)"
+                            class="px-2.5 py-1 text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-sky-300 rounded-lg transition-colors flex items-center gap-1">
+                            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+                            <span>Cambiar</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="flex items-stretch gap-2">
                     <select id="pdf-export-filter" aria-label="Filtro de descarga PDF"
                         class="bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium px-3 py-2.5 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none">
-                        <option value="ALL">PDF: Historial Completo</option>
-                        <option value="OPEN">PDF: Solo Abiertas</option>
+                        <option value="ALL">PDF: Completo (3 Tablas)</option>
+                        <option value="OPEN">PDF: Solo Pendientes</option>
+                        <option value="HOLD">PDF: Solo En Espera</option>
                         <option value="CLOSED">PDF: Solo Cerradas</option>
                     </select>
                     <button onclick="exportToPDF()" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all text-sm whitespace-nowrap">
@@ -327,8 +477,9 @@
                 <button type="button" id="tab-btn-history" onclick="switchTab('history')"
                     class="tab-btn flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition-all whitespace-nowrap">
                     <i data-lucide="history" class="w-4 h-4"></i>
-                    <span>Historial y Cierre de Órdenes</span>
-                    <span id="tab-badge-pending" class="ml-1 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-slate-950">0</span>
+                    <span>Historial, Espera y Cierres</span>
+                    <span id="tab-badge-pending" class="ml-1 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-slate-950" title="Fallas pendientes">0</span>
+                    <span id="tab-badge-hold" class="px-2 py-0.5 text-xs font-bold rounded-full bg-purple-500 text-white" title="Fallas en espera">0</span>
                 </button>
             </div>
         </nav>
@@ -345,19 +496,19 @@
                 </div>
                 <div>
                     <p id="role-banner-title" class="text-sm font-bold">Perfil: Supervisor de Área</p>
-                    <p id="role-banner-desc" class="text-xs opacity-85">Registra fallas detectadas en el preuso y asigna el Número de Orden de Trabajo (OT) para Taller Mecánico.</p>
+                    <p id="role-banner-desc" class="text-xs opacity-85">Registra una o varias fallas clasificadas en el mismo reporte de preuso y gestiona cierres rápidos en área o envíos a taller.</p>
                 </div>
             </div>
             <span id="role-badge-pill" class="text-xs font-semibold px-3 py-1 rounded-full bg-white/90 border border-slate-200 self-start sm:self-auto">
-                Permiso: Crear Reportes y OT
+                Permiso: Crear Reportes y Cierre en Área
             </span>
         </div>
 
-        <!-- Tarjetas de Resumen / Indicadores -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        <!-- Tarjetas de Resumen / Indicadores (Por Falla Individual) -->
+        <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 mb-6">
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Órdenes</p>
+                    <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Total Fallas</p>
                     <p id="stat-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
                 </div>
                 <div class="p-2.5 bg-slate-100 text-slate-600 rounded-xl">
@@ -366,7 +517,7 @@
             </div>
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-medium text-amber-600 uppercase tracking-wider">Abiertas / Taller</p>
+                    <p class="text-xs font-medium text-amber-600 uppercase tracking-wider">Pendientes</p>
                     <p id="stat-pending" class="text-2xl font-bold text-amber-600 mt-1">0</p>
                 </div>
                 <div class="p-2.5 bg-amber-50 text-amber-600 rounded-xl">
@@ -375,14 +526,23 @@
             </div>
             <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-medium text-emerald-600 uppercase tracking-wider">Cerradas (Firmadas)</p>
+                    <p class="text-xs font-medium text-purple-600 uppercase tracking-wider">En Espera</p>
+                    <p id="stat-hold" class="text-2xl font-bold text-purple-600 mt-1">0</p>
+                </div>
+                <div class="p-2.5 bg-purple-50 text-purple-600 rounded-xl">
+                    <i data-lucide="pause-circle" class="w-5 h-5"></i>
+                </div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-emerald-600 uppercase tracking-wider">Cerradas</p>
                     <p id="stat-closed" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
                 </div>
                 <div class="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
                     <i data-lucide="check-circle-2" class="w-5 h-5"></i>
                 </div>
             </div>
-            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
+            <div class="col-span-2 lg:col-span-1 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80 flex items-center justify-between">
                 <div>
                     <p class="text-xs font-medium text-red-600 uppercase tracking-wider">Críticas (Paro)</p>
                     <p id="stat-critical" class="text-2xl font-bold text-red-600 mt-1">0</p>
@@ -394,9 +554,9 @@
         </section>
 
         <!-- ========================================================= -->
-        <!-- PESTAÑA 1: NUEVO REGISTRO                                  -->
+        <!-- PESTAÑA 1: NUEVO REGISTRO CON MÚLTIPLES FALLAS CLASIFICADAS-->
         <!-- ========================================================= -->
-        <section id="view-register" class="max-w-3xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
+        <section id="view-register" class="max-w-4xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8">
             <div class="flex items-center justify-between pb-4 mb-6 border-b border-slate-100">
                 <div class="flex items-center gap-3">
                     <div class="p-2.5 bg-amber-100 text-amber-700 rounded-xl">
@@ -404,126 +564,118 @@
                     </div>
                     <div>
                         <h2 class="text-lg sm:text-xl font-bold text-slate-900">Nuevo Reporte de Preuso</h2>
-                        <p class="text-xs text-slate-500">Completa los datos de la unidad y asigna el número de Orden de Trabajo</p>
+                        <p class="text-xs text-slate-500">Agrega una o varias fallas separadas con su clasificación técnica dentro del mismo reporte</p>
                     </div>
                 </div>
             </div>
 
-            <form id="fault-form" class="space-y-5">
-                <!-- Fila 1: Número de Montacargas, Número de Orden de Trabajo (OT) y Área -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label for="forklift-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            No. Montacargas <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                <i data-lucide="hash" class="w-4 h-4"></i>
+            <form id="fault-form" class="space-y-6">
+                <!-- Datos Generales de la Unidad y Orden de Trabajo -->
+                <div class="p-4 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-4">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <i data-lucide="truck" class="w-4 h-4 text-slate-700"></i>
+                        <span>Datos Generales de la Unidad y Orden de Trabajo</span>
+                    </h3>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label for="forklift-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                No. Montacargas <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i data-lucide="hash" class="w-4 h-4"></i>
+                                </div>
+                                <input type="text" id="forklift-id" required placeholder="Ej. MC-01"
+                                    class="w-full pl-10 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all uppercase font-semibold">
                             </div>
-                            <input type="text" id="forklift-id" required placeholder="Ej. MC-01"
-                                class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all uppercase font-semibold">
+                        </div>
+
+                        <div>
+                            <label for="work-order-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                No. Orden de Trabajo (OT) <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                                </div>
+                                <input type="text" id="work-order-id" required placeholder="Ej. OT-2026-084"
+                                    class="w-full pl-10 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all uppercase font-semibold">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="warehouse-area" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Área / Almacén <span class="text-red-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i data-lucide="warehouse" class="w-4 h-4"></i>
+                                </div>
+                                <select id="warehouse-area" required
+                                    class="w-full pl-10 pr-3 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                                    <option value="" disabled selected>Selecciona un área...</option>
+                                    <option value="PT Producto terminado">PT Producto terminado</option>
+                                    <option value="Almacén wadding">Almacén wadding</option>
+                                    <option value="Materias Primas">Materias Primas</option>
+                                    <option value="Conversión de higiénicos">Conversión de higiénicos</option>
+                                    <option value="Mantenimiento">Mantenimiento</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
-                    <div>
-                        <label for="work-order-id" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            No. Orden de Trabajo (OT) <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                            </div>
-                            <input type="text" id="work-order-id" required placeholder="Ej. OT-2026-084"
-                                class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all uppercase font-semibold">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label for="supervisor-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Supervisor / Quien Reporta <span class="text-red-500">*</span>
+                            </label>
+                            <input type="text" id="supervisor-name" required placeholder="Nombre del supervisor"
+                                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
                         </div>
-                    </div>
 
-                    <div>
-                        <label for="warehouse-area" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Área / Almacén <span class="text-red-500">*</span>
-                        </label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                                <i data-lucide="warehouse" class="w-4 h-4"></i>
-                            </div>
-                            <select id="warehouse-area" required
-                                class="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
-                                <option value="" disabled selected>Selecciona un área...</option>
-                                <option value="PT Producto terminado">PT Producto terminado</option>
-                                <option value="Almacén wadding">Almacén wadding</option>
-                                <option value="Materias Primas">Materias Primas</option>
-                                <option value="Conversión de higiénicos">Conversión de higiénicos</option>
-                                <option value="Mantenimiento">Mantenimiento</option>
+                        <div>
+                            <label for="operator-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Operador (Opcional)
+                            </label>
+                            <input type="text" id="operator-name" placeholder="Nombre del operador"
+                                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                        </div>
+
+                        <div>
+                            <label for="shift" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                Turno
+                            </label>
+                            <select id="shift"
+                                class="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                                <option value="Turno 1 (Mañana)">Turno 1 (Mañana)</option>
+                                <option value="Turno 2 (Tarde)">Turno 2 (Tarde)</option>
+                                <option value="Turno 3 (Noche)">Turno 3 (Noche)</option>
                             </select>
                         </div>
                     </div>
                 </div>
 
-                <!-- Fila 2: Supervisor que reporta, Operador y Turno -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label for="supervisor-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Supervisor / Quien Reporta <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" id="supervisor-name" required placeholder="Nombre del supervisor"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                <!-- Lista Dinámica de Fallas Independientes dentro del Reporte -->
+                <div class="space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                                <i data-lucide="list-checks" class="w-4 h-4 text-amber-600"></i>
+                                <span>Fallas Detectadas en el Preuso</span>
+                            </h3>
+                            <p class="text-xs text-slate-500">Cada falla se gestionará de forma independiente (cierre en área, espera o taller).</p>
+                        </div>
+                        <button type="button" onclick="addFaultEntryRow()"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition-colors">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            <span>Agregar Otra Falla</span>
+                        </button>
                     </div>
 
-                    <div>
-                        <label for="operator-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Operador (Opcional)
-                        </label>
-                        <input type="text" id="operator-name" placeholder="Nombre del operador"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
+                    <div id="fault-entries-container" class="space-y-4">
+                        <!-- Los bloques de fallas individuales se insertan dinámicamente aquí -->
                     </div>
-
-                    <div>
-                        <label for="shift" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Turno
-                        </label>
-                        <select id="shift"
-                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all">
-                            <option value="Turno 1 (Mañana)">Turno 1 (Mañana)</option>
-                            <option value="Turno 2 (Tarde)">Turno 2 (Tarde)</option>
-                            <option value="Turno 3 (Noche)">Turno 3 (Noche)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Fila 3: Nivel de Severidad -->
-                <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">
-                        Nivel de Prioridad / Severidad
-                    </label>
-                    <div class="grid grid-cols-3 gap-3">
-                        <label class="cursor-pointer">
-                            <input type="radio" name="severity" value="Observación" class="peer sr-only" checked>
-                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700 transition-all">
-                                Observación
-                            </div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="severity" value="Media" class="peer sr-only">
-                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-700 transition-all">
-                                Falla Media
-                            </div>
-                        </label>
-                        <label class="cursor-pointer">
-                            <input type="radio" name="severity" value="Crítica" class="peer sr-only">
-                            <div class="text-center py-2.5 px-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-600 peer-checked:bg-red-50 peer-checked:border-red-500 peer-checked:text-red-700 transition-all">
-                                Crítica (Paro)
-                            </div>
-                        </label>
-                    </div>
-                </div>
-
-                <!-- Fila 4: Descripción -->
-                <div>
-                    <label for="fault-desc" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                        Falla u Observación Detectada <span class="text-red-500">*</span>
-                    </label>
-                    <textarea id="fault-desc" rows="4" required placeholder="Describe detalladamente la falla mecánica, hidráulica, eléctrica, nivel de fluidos o daño físico detectado durante el checklist de preuso..."
-                        class="w-full p-3.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all resize-none"></textarea>
                 </div>
 
                 <!-- Botón Guardar -->
@@ -531,7 +683,7 @@
                     <button type="submit"
                         class="flex-grow bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-semibold py-3.5 px-6 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm">
                         <i data-lucide="send" class="w-4 h-4"></i>
-                        <span>Registrar y Enviar a Taller Mecánico</span>
+                        <span>Guardar Reporte y Registrar Fallas</span>
                     </button>
                     <button type="button" onclick="switchTab('history')"
                         class="sm:w-auto bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3.5 px-5 rounded-xl transition-all flex items-center justify-center gap-2 text-sm">
@@ -543,7 +695,7 @@
         </section>
 
         <!-- ========================================================= -->
-        <!-- PESTAÑA 2: HISTORIAL Y CIERRE POR MANTENIMIENTO           -->
+        <!-- PESTAÑA 2: HISTORIAL, ESPERA Y CIERRE POR FALLA           -->
         <!-- ========================================================= -->
         <section id="view-history" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-100">
@@ -552,8 +704,8 @@
                         <i data-lucide="folder-kanban" class="w-6 h-6"></i>
                     </div>
                     <div>
-                        <h2 class="text-lg sm:text-xl font-bold text-slate-900">Historial de Reportes y Órdenes de Trabajo</h2>
-                        <p class="text-xs text-slate-500">Consulta el estatus de recepción en taller mecánico y cierres firmados</p>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-900">Historial de Reportes y Fallas Individuales</h2>
+                        <p class="text-xs text-slate-500">Gestiona cada falla por separado: cierre rápido en área, envío a espera o cierre firmado en taller</p>
                     </div>
                 </div>
 
@@ -565,35 +717,47 @@
 
             <!-- Barra de Búsqueda y Filtros Avanzados -->
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mb-6">
-                <div class="sm:col-span-6 relative">
+                <div class="sm:col-span-4 relative">
                     <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                         <i data-lucide="search" class="w-4 h-4"></i>
                     </div>
-                    <input type="text" id="search-input" placeholder="Buscar por # montacargas, OT, área, falla o supervisor..."
+                    <input type="text" id="search-input" placeholder="Buscar unidad, OT, área, falla..."
                         class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition-all">
                 </div>
                 <div class="sm:col-span-3">
                     <select id="filter-status"
                         class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition-all">
                         <option value="ALL">Todos los estatus</option>
-                        <option value="Pendiente">Abiertas / En Taller</option>
-                        <option value="Refutado">Refutadas por Seguridad (EHS)</option>
-                        <option value="Cerrado">Cerrados (Con Firma)</option>
+                        <option value="Pendiente">Pendientes / Refutadas</option>
+                        <option value="En Espera">En Espera (Refacción / Motivo)</option>
+                        <option value="Cerrado">Cerradas (Área / Taller)</option>
                     </select>
                 </div>
                 <div class="sm:col-span-3">
+                    <select id="filter-category"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition-all">
+                        <option value="ALL">Todas las clasificaciones</option>
+                        <option value="Sistema hidráulico">Sistema hidráulico</option>
+                        <option value="Sistema eléctrico y batería">Sistema eléctrico y batería</option>
+                        <option value="Motor y transmisión">Motor y transmisión</option>
+                        <option value="Sistema de frenos y dirección">Sistema de frenos y dirección</option>
+                        <option value="Estructura, mástil y rodaje">Estructura, mástil y rodaje</option>
+                        <option value="Otro / General">Otro / General</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
                     <select id="filter-severity"
                         class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-slate-400 outline-none transition-all">
-                        <option value="ALL">Todas las prioridades</option>
-                        <option value="Crítica">Solo Críticas</option>
-                        <option value="Media">Falla Media</option>
-                        <option value="Observación">Observaciones</option>
+                        <option value="ALL">Prioridad: Todas</option>
+                        <option value="Crítica">Críticas</option>
+                        <option value="Media">Media</option>
+                        <option value="Observación">Observación</option>
                     </select>
                 </div>
             </div>
 
             <!-- Lista de Registros -->
-            <div id="records-list" class="space-y-4">
+            <div id="records-list" class="space-y-5">
                 <!-- Los registros se renderizan dinámicamente aquí -->
             </div>
 
@@ -647,11 +811,42 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         const ordersCollection = collection(db, 'ordenes_montacargas_bajio');
+        const configDocRef = doc(db, 'configuracion_sistema', 'credenciales');
 
         // ==========================================
-        // ESTADO, ROLES Y CONTRASEÑAS
+        // CATÁLOGO DE CLASIFICACIÓN DE FALLAS
         // ==========================================
-        const ROLE_PASSWORDS = {
+        const FAULT_CATEGORIES = [
+            {
+                name: 'Sistema hidráulico',
+                hint: 'Fugas de aceite, mangueras dañadas o válvulas con fallo que provocan elevación lenta, tirones en el mástil o descenso brusco.'
+            },
+            {
+                name: 'Sistema eléctrico y batería',
+                hint: 'Descarga rápida, cargador o alternador defectuoso, cables flojos, sensores dañados, códigos de error o apagones repentinos.'
+            },
+            {
+                name: 'Motor y transmisión',
+                hint: 'Sobrecalentamiento, pérdida de potencia al cargar, problemas para arrancar, fugas de refrigerante o aceite, y fallas al acoplar marchas o dirección.'
+            },
+            {
+                name: 'Sistema de frenos y dirección',
+                hint: 'Desgaste en balatas/zapatas o discos, frenado largo, dirección dura o desviaciones al avanzar.'
+            },
+            {
+                name: 'Estructura, mástil y rodaje',
+                hint: 'Desgaste o estiramiento de cadenas de elevación, horquillas deformadas y desgaste o daño en neumáticos.'
+            },
+            {
+                name: 'Otro / General',
+                hint: 'Luces, torreta, claxon, cinturón de seguridad, espejo, asiento u otra observación general.'
+            }
+        ];
+
+        // ==========================================
+        // ESTADO, ROLES Y CONTRASEÑAS SINCRONIZADAS
+        // ==========================================
+        let ROLE_PASSWORDS = {
             Supervisor: 'SUP2026',
             Mantenimiento: 'TALLER2026',
             Seguridad: 'EHS2026'
@@ -659,16 +854,24 @@
         const ROLE_NAMES = {
             Supervisor: 'Supervisor de Área',
             Mantenimiento: 'Mantenimiento Automotriz (Taller)',
-            Seguridad: 'Seguridad (EHS)'
+            Seguridad: 'Seguridad (EHS) [Admin]'
         };
 
         let records = [];
         let activeTab = 'register';
         let activeRole = null;
         let isAuthenticated = false;
+        let faultRowCounter = 0;
 
         // Variables para el lienzo de firma digital
         let sigCanvas, sigCtx, isDrawing = false, hasSigned = false;
+
+        // Renderizado seguro de íconos Lucide (evita ReferenceError si la CDN tarda o falla)
+        function refreshIcons() {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
 
         function setCloudStatus(connected) {
             const badge = document.getElementById('cloud-status-badge');
@@ -682,13 +885,49 @@
             }
         }
 
+        // Normaliza registros antiguos (1 falla) y nuevos (múltiples fallas en array `faults`)
+        function normalizeRecord(raw) {
+            if (Array.isArray(raw.faults) && raw.faults.length > 0) {
+                return raw;
+            }
+            return {
+                ...raw,
+                faults: [
+                    {
+                        faultId: raw.id + '_f0',
+                        category: raw.category || 'Otro / General',
+                        severity: raw.severity || 'Observación',
+                        description: raw.description || '',
+                        status: raw.status || 'Pendiente',
+                        receivedByWorkshop: !!raw.receivedByWorkshop,
+                        receivedAt: raw.receivedAt || null,
+                        holdInfo: raw.holdInfo || null,
+                        closure: raw.closure || null,
+                        refutations: Array.isArray(raw.refutations) ? raw.refutations : []
+                    }
+                ]
+            };
+        }
+
         function subscribeToFirestore() {
+            // Sincronizar contraseñas personalizadas desde la nube
+            onSnapshot(configDocRef, (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    if (data.passwords) {
+                        ROLE_PASSWORDS = { ...ROLE_PASSWORDS, ...data.passwords };
+                    }
+                }
+            }, (err) => {
+                console.warn('Usando claves iniciales en memoria:', err);
+            });
+
+            // Sincronizar órdenes y fallas
             onSnapshot(ordersCollection, (snapshot) => {
                 const cloudRecords = [];
                 snapshot.forEach((docSnap) => {
-                    cloudRecords.push({ id: docSnap.id, ...docSnap.data() });
+                    cloudRecords.push(normalizeRecord({ id: docSnap.id, ...docSnap.data() }));
                 });
-                // Ordenar en memoria del más reciente al más antiguo
                 cloudRecords.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
                 records = cloudRecords;
                 setCloudStatus(true);
@@ -702,25 +941,148 @@
 
         document.addEventListener('DOMContentLoaded', () => {
             initSignaturePad();
+            resetFaultEntries();
             subscribeToFirestore();
             renderRecords();
-            lucide.createIcons();
+            refreshIcons();
 
             // Listeners de formularios y filtros
             document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
+            document.getElementById('password-change-form').addEventListener('submit', handlePasswordChangeSubmit);
             document.getElementById('fault-form').addEventListener('submit', handleFormSubmit);
             document.getElementById('closure-form').addEventListener('submit', handleClosureSubmit);
+            document.getElementById('hold-form').addEventListener('submit', handleHoldSubmit);
             document.getElementById('refute-form').addEventListener('submit', handleRefuteSubmit);
             document.getElementById('search-input').addEventListener('input', renderRecords);
             document.getElementById('filter-severity').addEventListener('change', renderRecords);
             document.getElementById('filter-status').addEventListener('change', renderRecords);
+            document.getElementById('filter-category').addEventListener('change', renderRecords);
 
             // Solicitar autenticación al iniciar
             openAuthModal(false);
         });
 
         // ==========================================
-        // AUTENTICACIÓN, NAVEGACIÓN POR PESTAÑAS Y ROLES
+        // GESTIÓN DINÁMICA DE FALLAS EN FORMULARIO
+        // ==========================================
+        function resetFaultEntries() {
+            const container = document.getElementById('fault-entries-container');
+            container.innerHTML = '';
+            faultRowCounter = 0;
+            addFaultEntryRow();
+        }
+
+        function addFaultEntryRow() {
+            const container = document.getElementById('fault-entries-container');
+            const idx = ++faultRowCounter;
+            const rowId = `fault-row-${idx}`;
+
+            const optionsHTML = FAULT_CATEGORIES.map(c =>
+                `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`
+            ).join('');
+
+            const rowEl = document.createElement('div');
+            rowEl.id = rowId;
+            rowEl.className = 'fault-entry-card p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-sm space-y-4 relative';
+            rowEl.innerHTML = `
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <span class="fault-entry-title text-xs font-bold uppercase tracking-wider text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                        Falla #${container.children.length + 1}
+                    </span>
+                    <button type="button" onclick="removeFaultEntryRow('${rowId}')"
+                        class="btn-remove-fault text-xs font-medium text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1 ${container.children.length === 0 ? 'hidden' : ''}">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        <span>Quitar falla</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Clasificación de la Falla <span class="text-red-500">*</span>
+                        </label>
+                        <select class="fault-category-select w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                            onchange="updateCategoryHint(this)">
+                            ${optionsHTML}
+                        </select>
+                        <p class="fault-category-hint text-[11px] text-slate-500 mt-1.5 leading-relaxed bg-slate-50 p-2 rounded-lg border border-slate-100">
+                            ${escapeHTML(FAULT_CATEGORIES[0].hint)}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Nivel de Prioridad / Severidad
+                        </label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="severity_${idx}" value="Observación" class="peer sr-only" checked>
+                                <div class="text-center py-2.5 px-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 peer-checked:bg-blue-50 peer-checked:border-blue-500 peer-checked:text-blue-700 transition-all">
+                                    Observación
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="severity_${idx}" value="Media" class="peer sr-only">
+                                <div class="text-center py-2.5 px-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-700 transition-all">
+                                    Falla Media
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="severity_${idx}" value="Crítica" class="peer sr-only">
+                                <div class="text-center py-2.5 px-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600 peer-checked:bg-red-50 peer-checked:border-red-500 peer-checked:text-red-700 transition-all">
+                                    Crítica (Paro)
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-1.5">
+                        Descripción Específica de esta Falla <span class="text-red-500">*</span>
+                    </label>
+                    <textarea rows="2" required placeholder="Detalla el síntoma o daño específico para esta falla..."
+                        class="fault-desc-input w-full p-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none resize-none"></textarea>
+                </div>
+            `;
+
+            container.appendChild(rowEl);
+            refreshFaultEntryLabels();
+            refreshIcons();
+        }
+
+        function removeFaultEntryRow(rowId) {
+            const container = document.getElementById('fault-entries-container');
+            if (container.children.length <= 1) return;
+            const el = document.getElementById(rowId);
+            if (el) el.remove();
+            refreshFaultEntryLabels();
+        }
+
+        function refreshFaultEntryLabels() {
+            const container = document.getElementById('fault-entries-container');
+            const cards = Array.from(container.children);
+            cards.forEach((card, i) => {
+                const title = card.querySelector('.fault-entry-title');
+                const removeBtn = card.querySelector('.btn-remove-fault');
+                if (title) title.textContent = `Falla #${i + 1}`;
+                if (removeBtn) {
+                    if (cards.length > 1) removeBtn.classList.remove('hidden');
+                    else removeBtn.classList.add('hidden');
+                }
+            });
+        }
+
+        function updateCategoryHint(selectEl) {
+            const cat = FAULT_CATEGORIES.find(c => c.name === selectEl.value);
+            const hintEl = selectEl.parentElement.querySelector('.fault-category-hint');
+            if (cat && hintEl) {
+                hintEl.textContent = cat.hint;
+            }
+        }
+
+        // ==========================================
+        // AUTENTICACIÓN Y ADMINISTRACIÓN DE CONTRASEÑAS
         // ==========================================
         function openAuthModal(allowCancel = false) {
             const modal = document.getElementById('auth-modal');
@@ -743,7 +1105,7 @@
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             setTimeout(() => passInput.focus(), 50);
-            lucide.createIcons();
+            refreshIcons();
         }
 
         function cancelRoleSwitch() {
@@ -769,6 +1131,7 @@
                 modal.classList.remove('flex');
 
                 document.getElementById('current-role-label').textContent = ROLE_NAMES[activeRole];
+                document.getElementById('btn-pwd-label').textContent = activeRole === 'Seguridad' ? 'Admin Claves' : 'Mi Clave';
                 applyRoleUI();
                 showToast(`Sesión iniciada como ${ROLE_NAMES[activeRole]}.`, 'success');
             } else {
@@ -778,6 +1141,93 @@
             }
         }
 
+        function openPasswordModal() {
+            if (!isAuthenticated || !activeRole) return;
+            const modal = document.getElementById('password-modal');
+            const targetSelect = document.getElementById('pwd-target-role');
+            const currentWrapper = document.getElementById('pwd-current-wrapper');
+            const adminHint = document.getElementById('ehs-admin-hint');
+            const title = document.getElementById('pwd-modal-title');
+
+            document.getElementById('pwd-current-input').value = '';
+            document.getElementById('pwd-new-input').value = '';
+            document.getElementById('pwd-confirm-input').value = '';
+
+            targetSelect.value = activeRole;
+
+            if (activeRole === 'Seguridad') {
+                // Seguridad (EHS) es administrador y puede cambiar la contraseña de cualquier usuario
+                targetSelect.disabled = false;
+                currentWrapper.classList.add('hidden');
+                adminHint.classList.remove('hidden');
+                title.textContent = 'Administración de Contraseñas (EHS)';
+            } else {
+                // Otros perfiles solo cambian su propia contraseña validando la actual
+                targetSelect.disabled = true;
+                currentWrapper.classList.remove('hidden');
+                adminHint.classList.add('hidden');
+                title.textContent = `Cambiar Contraseña — ${ROLE_NAMES[activeRole]}`;
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            refreshIcons();
+        }
+
+        function closePasswordModal() {
+            const modal = document.getElementById('password-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handlePasswordChangeSubmit(e) {
+            e.preventDefault();
+            const targetRole = document.getElementById('pwd-target-role').value;
+            const currentPwd = document.getElementById('pwd-current-input').value.trim();
+            const newPwd = document.getElementById('pwd-new-input').value.trim();
+            const confirmPwd = document.getElementById('pwd-confirm-input').value.trim();
+
+            if (activeRole !== 'Seguridad') {
+                if (currentPwd !== ROLE_PASSWORDS[activeRole]) {
+                    showToast('La contraseña actual es incorrecta.', 'error');
+                    return;
+                }
+            }
+
+            if (newPwd.length < 4) {
+                showToast('La nueva contraseña debe tener al menos 4 caracteres.', 'error');
+                return;
+            }
+
+            if (newPwd !== confirmPwd) {
+                showToast('Las contraseñas nuevas no coinciden.', 'error');
+                return;
+            }
+
+            const updatedPasswords = {
+                ...ROLE_PASSWORDS,
+                [targetRole]: newPwd
+            };
+
+            try {
+                await setDoc(configDocRef, {
+                    passwords: updatedPasswords,
+                    updatedAt: formatDateTime(new Date()),
+                    updatedBy: activeRole
+                }, { merge: true });
+
+                ROLE_PASSWORDS = updatedPasswords;
+                closePasswordModal();
+                showToast(`Contraseña actualizada para ${ROLE_NAMES[targetRole]}.`, 'success');
+            } catch (error) {
+                console.error('Error al actualizar contraseña:', error);
+                showToast('No se pudo guardar la nueva contraseña en la nube.', 'error');
+            }
+        }
+
+        // ==========================================
+        // NAVEGACIÓN POR PESTAÑAS Y ROLES
+        // ==========================================
         function switchTab(tabName) {
             activeTab = tabName;
             const regView = document.getElementById('view-register');
@@ -797,7 +1247,7 @@
                 regBtn.className = 'tab-btn flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white transition-all whitespace-nowrap';
                 renderRecords();
             }
-            lucide.createIcons();
+            refreshIcons();
         }
 
         function applyRoleUI() {
@@ -809,29 +1259,29 @@
             if (activeRole === 'Supervisor') {
                 banner.className = 'mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/90 border-blue-200 text-blue-950';
                 title.textContent = 'Perfil: Supervisor de Área';
-                desc.textContent = 'Captura los hallazgos del preuso junto con el Número de Orden de Trabajo (OT) para enviarlos a Taller Mecánico.';
-                pill.textContent = 'Acción principal: Crear Reporte + OT';
+                desc.textContent = 'Registra una o varias fallas clasificadas en un solo reporte. Puedes cerrar fallas menores directamente en área antes de llegar al taller o mandarlas a espera.';
+                pill.textContent = 'Permiso: Reportar, Cierre en Área y Espera';
                 switchTab('register');
             } else if (activeRole === 'Mantenimiento') {
                 banner.className = 'mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-emerald-50/90 border-emerald-200 text-emerald-950';
                 title.textContent = 'Perfil: Mantenimiento Automotriz (Taller Mecánico)';
-                desc.textContent = 'Recibe las órdenes abiertas o refutadas en el Historial y realiza el cierre oficial con nombre, número de trabajador y firma digital.';
-                pill.textContent = 'Acción principal: Recibir y Cerrar OT con Firma';
+                desc.textContent = 'Gestiona cada falla por separado: recíbela en taller, mándala a espera por falta de refacción o realiza el cierre oficial firmado.';
+                pill.textContent = 'Permiso: Recibir, Espera y Cierre Taller';
                 switchTab('history');
             } else if (activeRole === 'Seguridad') {
                 banner.className = 'mb-6 p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-amber-50/90 border-amber-200 text-amber-950';
-                title.textContent = 'Perfil: Seguridad (EHS)';
-                desc.textContent = 'Verificación de composturas cerradas (con facultad para refutar si la falla persiste), auditoría de reportes y descarga de PDF.';
-                pill.textContent = 'Acceso Total: Verificación, Refutación y PDF';
+                title.textContent = 'Perfil: Seguridad (EHS) — Administrador Total';
+                desc.textContent = 'Control total del sistema: verificación y refutación de composturas, cierre en área/taller, gestión de espera, descarga de PDF y administración de claves.';
+                pill.textContent = 'Administrador General del Sistema';
                 switchTab('history');
             }
 
             renderRecords();
-            lucide.createIcons();
+            refreshIcons();
         }
 
         // ==========================================
-        // REGISTRO DE NUEVA FALLA + ORDEN DE TRABAJO (NUBE)
+        // REGISTRO DE NUEVO REPORTE CON MÚLTIPLES FALLAS
         // ==========================================
         async function handleFormSubmit(e) {
             e.preventDefault();
@@ -842,16 +1292,43 @@
             const supervisor = document.getElementById('supervisor-name').value.trim();
             const operator = document.getElementById('operator-name').value.trim() || 'No especificado';
             const shift = document.getElementById('shift').value;
-            const description = document.getElementById('fault-desc').value.trim();
-            const severityInput = document.querySelector('input[name="severity"]:checked');
 
-            if (!forkliftId || !workOrder || !area || !supervisor || !description) {
-                showToast('Completa todos los campos obligatorios marcados con *.', 'error');
+            if (!forkliftId || !workOrder || !area || !supervisor) {
+                showToast('Completa los datos generales obligatorios marcados con *.', 'error');
                 return;
             }
 
             const now = new Date();
             const recordId = Date.now().toString();
+            const faultCards = Array.from(document.querySelectorAll('#fault-entries-container .fault-entry-card'));
+            const faultsList = [];
+
+            for (let i = 0; i < faultCards.length; i++) {
+                const card = faultCards[i];
+                const category = card.querySelector('.fault-category-select').value;
+                const desc = card.querySelector('.fault-desc-input').value.trim();
+                const checkedSeverity = card.querySelector('input[type="radio"]:checked');
+                const severity = checkedSeverity ? checkedSeverity.value : 'Observación';
+
+                if (!desc) {
+                    showToast(`Describe el detalle de la Falla #${i + 1}.`, 'error');
+                    return;
+                }
+
+                faultsList.push({
+                    faultId: `${recordId}_f${i}`,
+                    category,
+                    severity,
+                    description: desc,
+                    status: 'Pendiente',
+                    receivedByWorkshop: false,
+                    receivedAt: null,
+                    holdInfo: null,
+                    closure: null,
+                    refutations: []
+                });
+            }
+
             const newRecord = {
                 id: recordId,
                 forkliftId,
@@ -861,26 +1338,19 @@
                 createdByRole: activeRole,
                 operator,
                 shift,
-                severity: severityInput ? severityInput.value : 'Observación',
-                description,
-                status: 'Pendiente',
-                receivedByWorkshop: false,
-                receivedAt: null,
                 timestamp: now.toISOString(),
                 formattedDate: formatDateTime(now),
-                closure: null,
-                refutations: []
+                faults: faultsList
             };
 
             try {
                 await setDoc(doc(ordersCollection, recordId), newRecord);
 
-                // Limpiar campos específicos manteniendo supervisor/área para agilizar siguientes capturas
                 document.getElementById('forklift-id').value = '';
                 document.getElementById('work-order-id').value = '';
-                document.getElementById('fault-desc').value = '';
+                resetFaultEntries();
 
-                showToast(`OT ${workOrder} guardada en la nube para unidad ${forkliftId}.`, 'success');
+                showToast(`OT ${workOrder} guardada con ${faultsList.length} falla(s) independiente(s).`, 'success');
                 switchTab('history');
             } catch (error) {
                 console.error('Error al guardar en Firestore:', error);
@@ -888,26 +1358,112 @@
             }
         }
 
-        // Marcar recepción en Taller Mecánico
-        async function markReceivedByWorkshop(id) {
-            const rec = records.find(r => r.id === id);
-            if (!rec || rec.receivedByWorkshop) return;
+        // ==========================================
+        // ACCIONES POR FALLA INDIVIDUAL (RECIBIR, ESPERA, CIERRE, REFUTACIÓN)
+        // ==========================================
+        async function markFaultReceivedByWorkshop(recordId, faultIndex) {
+            const rec = records.find(r => r.id === recordId);
+            if (!rec || !rec.faults[faultIndex]) return;
+
+            const updatedFaults = [...rec.faults];
+            updatedFaults[faultIndex] = {
+                ...updatedFaults[faultIndex],
+                receivedByWorkshop: true,
+                receivedAt: formatDateTime(new Date())
+            };
 
             try {
-                await updateDoc(doc(ordersCollection, id), {
-                    receivedByWorkshop: true,
-                    receivedAt: formatDateTime(new Date())
-                });
-                showToast(`OT ${rec.workOrder} marcada como recibida en Taller Mecánico.`, 'info');
+                await updateDoc(doc(ordersCollection, recordId), { faults: updatedFaults });
+                showToast(`Falla #${faultIndex + 1} de OT ${rec.workOrder} recibida en Taller.`, 'info');
             } catch (error) {
                 console.error('Error al actualizar recepción:', error);
                 showToast('Error al actualizar estatus en la nube.', 'error');
             }
         }
 
-        // ==========================================
-        // FIRMA DIGITAL Y CIERRE DE ORDEN DE TRABAJO
-        // ==========================================
+        // --- Modal Mandar a Espera ---
+        function openHoldModal(recordId, faultIndex) {
+            const rec = records.find(r => r.id === recordId);
+            if (!rec || !rec.faults[faultIndex]) return;
+
+            document.getElementById('hold-record-id').value = recordId;
+            document.getElementById('hold-fault-index').value = faultIndex;
+            document.getElementById('hold-modal-subtitle').textContent = `Unidad: ${rec.forkliftId} | OT: ${rec.workOrder} | Falla #${faultIndex + 1} (${rec.faults[faultIndex].category})`;
+            document.getElementById('hold-by-name').value = '';
+            document.getElementById('hold-part-eta').value = '';
+            document.getElementById('hold-reason').value = '';
+
+            const modal = document.getElementById('hold-fault-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            refreshIcons();
+        }
+
+        function closeHoldModal() {
+            const modal = document.getElementById('hold-fault-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function handleHoldSubmit(e) {
+            e.preventDefault();
+            const recordId = document.getElementById('hold-record-id').value;
+            const faultIndex = parseInt(document.getElementById('hold-fault-index').value, 10);
+            const holdBy = document.getElementById('hold-by-name').value.trim();
+            const partEta = document.getElementById('hold-part-eta').value.trim() || 'Por definir';
+            const reason = document.getElementById('hold-reason').value.trim();
+
+            if (!holdBy || !reason) {
+                showToast('Ingresa el responsable y la justificación de espera.', 'error');
+                return;
+            }
+
+            const rec = records.find(r => r.id === recordId);
+            if (!rec || !rec.faults[faultIndex]) return;
+
+            const updatedFaults = [...rec.faults];
+            updatedFaults[faultIndex] = {
+                ...updatedFaults[faultIndex],
+                status: 'En Espera',
+                holdInfo: {
+                    holdBy,
+                    partEta,
+                    reason,
+                    holdAt: formatDateTime(new Date()),
+                    role: activeRole
+                }
+            };
+
+            try {
+                await updateDoc(doc(ordersCollection, recordId), { faults: updatedFaults });
+                closeHoldModal();
+                showToast(`Falla #${faultIndex + 1} enviada a Espera.`, 'info');
+            } catch (error) {
+                console.error('Error al mandar a espera:', error);
+                showToast('No se pudo actualizar la falla en la nube.', 'error');
+            }
+        }
+
+        async function resumeFromHold(recordId, faultIndex) {
+            const rec = records.find(r => r.id === recordId);
+            if (!rec || !rec.faults[faultIndex]) return;
+
+            const updatedFaults = [...rec.faults];
+            updatedFaults[faultIndex] = {
+                ...updatedFaults[faultIndex],
+                status: 'Pendiente'
+            };
+
+            try {
+                await updateDoc(doc(ordersCollection, recordId), { faults: updatedFaults });
+                showToast(`Falla #${faultIndex + 1} reactivada a Pendientes.`, 'success');
+            } catch (error) {
+                console.error('Error al reactivar falla:', error);
+                showToast('Error al reactivar la falla.', 'error');
+            }
+        }
+
+        // --- Modal Cierre en Área o en Taller Mecánico ---
         function initSignaturePad() {
             sigCanvas = document.getElementById('signature-pad');
             sigCtx = sigCanvas.getContext('2d');
@@ -970,12 +1526,29 @@
             document.getElementById('sig-placeholder').classList.remove('hidden');
         }
 
-        function openClosureModal(id) {
-            const rec = records.find(r => r.id === id);
-            if (!rec) return;
+        function openClosureModal(recordId, faultIndex, mode = 'Taller') {
+            const rec = records.find(r => r.id === recordId);
+            if (!rec || !rec.faults[faultIndex]) return;
 
             document.getElementById('close-record-id').value = rec.id;
-            document.getElementById('close-modal-subtitle').textContent = `Unidad: ${rec.forkliftId}  |  OT: ${rec.workOrder}  |  Área: ${rec.area}`;
+            document.getElementById('close-fault-index').value = faultIndex;
+            document.getElementById('close-mode').value = mode;
+
+            const isAreaMode = mode === 'Área';
+            document.getElementById('close-modal-title').textContent = isAreaMode
+                ? 'Cierre Rápido en Área (Antes de Taller)'
+                : 'Cierre de Falla — Taller Mecánico';
+            document.getElementById('close-modal-subtitle').textContent = `Unidad: ${rec.forkliftId} | OT: ${rec.workOrder} | Falla #${faultIndex + 1} (${rec.faults[faultIndex].category})`;
+
+            const modeBadge = document.getElementById('close-mode-badge');
+            if (isAreaMode) {
+                modeBadge.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-sky-50 text-sky-900 border border-sky-200';
+                modeBadge.textContent = 'Modalidad: Arreglo menor resuelto directamente en el Área / Almacén sin requerir ingreso a taller.';
+            } else {
+                modeBadge.className = 'px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200';
+                modeBadge.textContent = 'Modalidad: Reparación y liberación oficial por Mantenimiento Automotriz (Taller).';
+            }
+
             document.getElementById('mech-name').value = '';
             document.getElementById('mech-emp-id').value = '';
             document.getElementById('closure-notes').value = '';
@@ -986,7 +1559,7 @@
 
             setTimeout(() => {
                 resizeSignatureCanvas();
-                lucide.createIcons();
+                refreshIcons();
             }, 30);
         }
 
@@ -1000,34 +1573,40 @@
             e.preventDefault();
 
             const recordId = document.getElementById('close-record-id').value;
+            const faultIndex = parseInt(document.getElementById('close-fault-index').value, 10);
+            const closeMode = document.getElementById('close-mode').value;
             const mechanicName = document.getElementById('mech-name').value.trim();
             const workerNumber = document.getElementById('mech-emp-id').value.trim();
             const notes = document.getElementById('closure-notes').value.trim();
 
-            if (!mechanicName || !workerNumber) {
-                showToast('Ingresa el nombre y número de trabajador para cerrar.', 'error');
+            if (!mechanicName || !workerNumber || !notes) {
+                showToast('Completa nombre, número de trabajador y trabajo realizado.', 'error');
                 return;
             }
 
             if (!hasSigned) {
-                showToast('Es obligatorio plasmar la firma digital para cerrar la orden.', 'error');
+                showToast('Es obligatorio plasmar la firma digital para cerrar la falla.', 'error');
                 return;
             }
 
             const rec = records.find(r => r.id === recordId);
-            if (!rec) return;
+            if (!rec || !rec.faults[faultIndex]) return;
 
             const closedDate = formatDateTime(new Date());
             const signatureDataUrl = sigCanvas.toDataURL('image/png');
+            const targetFault = rec.faults[faultIndex];
 
-            const updatePayload = {
+            const updatedFaults = [...rec.faults];
+            updatedFaults[faultIndex] = {
+                ...targetFault,
                 status: 'Cerrado',
-                receivedByWorkshop: true,
-                receivedAt: rec.receivedAt || closedDate,
+                receivedByWorkshop: closeMode === 'Taller' ? true : targetFault.receivedByWorkshop,
+                receivedAt: closeMode === 'Taller' ? (targetFault.receivedAt || closedDate) : targetFault.receivedAt,
                 closure: {
+                    closureType: closeMode === 'Área' ? 'Cerrado en Área' : 'Cerrado en Taller',
                     mechanicName,
                     workerNumber,
-                    notes: notes || 'Falla atendida y liberada por Mantenimiento Automotriz.',
+                    notes,
                     signatureDataUrl,
                     closedAt: closedDate,
                     closedByRole: activeRole
@@ -1035,32 +1614,31 @@
             };
 
             try {
-                await updateDoc(doc(ordersCollection, recordId), updatePayload);
+                await updateDoc(doc(ordersCollection, recordId), { faults: updatedFaults });
                 closeClosureModal();
-                showToast(`OT ${rec.workOrder} cerrada y firmada por ${mechanicName}.`, 'success');
+                showToast(`Falla #${faultIndex + 1} (${closeMode}) cerrada y firmada por ${mechanicName}.`, 'success');
             } catch (error) {
-                console.error('Error al cerrar orden en Firestore:', error);
+                console.error('Error al cerrar falla en Firestore:', error);
                 showToast('No se pudo registrar el cierre en la nube.', 'error');
             }
         }
 
-        // ==========================================
-        // REFUTACIÓN DE COMPOSTURA POR SEGURIDAD (EHS)
-        // ==========================================
-        function openRefuteModal(id) {
+        // --- Refutación por Seguridad (EHS) ---
+        function openRefuteModal(recordId, faultIndex) {
             if (activeRole !== 'Seguridad') return;
-            const rec = records.find(r => r.id === id);
-            if (!rec) return;
+            const rec = records.find(r => r.id === recordId);
+            if (!rec || !rec.faults[faultIndex]) return;
 
             document.getElementById('refute-record-id').value = rec.id;
-            document.getElementById('refute-modal-subtitle').textContent = `Unidad: ${rec.forkliftId}  |  OT: ${rec.workOrder}  |  Área: ${rec.area}`;
+            document.getElementById('refute-fault-index').value = faultIndex;
+            document.getElementById('refute-modal-subtitle').textContent = `Unidad: ${rec.forkliftId} | OT: ${rec.workOrder} | Falla #${faultIndex + 1}`;
             document.getElementById('refute-inspector').value = '';
             document.getElementById('refute-reason').value = '';
 
             const modal = document.getElementById('refute-modal');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
-            lucide.createIcons();
+            refreshIcons();
         }
 
         function closeRefuteModal() {
@@ -1072,6 +1650,7 @@
         async function handleRefuteSubmit(e) {
             e.preventDefault();
             const recordId = document.getElementById('refute-record-id').value;
+            const faultIndex = parseInt(document.getElementById('refute-fault-index').value, 10);
             const inspector = document.getElementById('refute-inspector').value.trim();
             const reason = document.getElementById('refute-reason').value.trim();
 
@@ -1081,30 +1660,36 @@
             }
 
             const rec = records.find(r => r.id === recordId);
-            if (!rec) return;
+            if (!rec || !rec.faults[faultIndex]) return;
 
-            const existingRefutations = Array.isArray(rec.refutations) ? [...rec.refutations] : [];
+            const targetFault = rec.faults[faultIndex];
+            const existingRefutations = Array.isArray(targetFault.refutations) ? [...targetFault.refutations] : [];
             existingRefutations.push({
                 inspector,
                 reason,
                 refutedAt: formatDateTime(new Date()),
-                previousClosure: rec.closure ? {
-                    mechanicName: rec.closure.mechanicName,
-                    workerNumber: rec.closure.workerNumber,
-                    closedAt: rec.closure.closedAt
+                previousClosure: targetFault.closure ? {
+                    mechanicName: targetFault.closure.mechanicName,
+                    workerNumber: targetFault.closure.workerNumber,
+                    closureType: targetFault.closure.closureType || 'Cerrado',
+                    closedAt: targetFault.closure.closedAt
                 } : null
             });
 
+            const updatedFaults = [...rec.faults];
+            updatedFaults[faultIndex] = {
+                ...targetFault,
+                refutations: existingRefutations,
+                status: 'Refutado',
+                receivedByWorkshop: false,
+                receivedAt: null,
+                closure: null
+            };
+
             try {
-                await updateDoc(doc(ordersCollection, recordId), {
-                    refutations: existingRefutations,
-                    status: 'Refutado',
-                    receivedByWorkshop: false,
-                    receivedAt: null,
-                    closure: null
-                });
+                await updateDoc(doc(ordersCollection, recordId), { faults: updatedFaults });
                 closeRefuteModal();
-                showToast(`Compostura de OT ${rec.workOrder} refutada por Seguridad (EHS) y devuelta a Taller.`, 'error');
+                showToast(`Falla #${faultIndex + 1} refutada por Seguridad (EHS) y devuelta a pendientes.`, 'error');
             } catch (error) {
                 console.error('Error al refutar en Firestore:', error);
                 showToast('Error al guardar la refutación en la nube.', 'error');
@@ -1112,19 +1697,19 @@
         }
 
         // ==========================================
-        // ELIMINACIÓN DE REGISTROS EN LA NUBE
+        // ELIMINACIÓN DE REPORTES EN LA NUBE (SOLO EHS)
         // ==========================================
         function deleteRecord(id) {
             openConfirmModal(
-                'Eliminar registro',
-                '¿Deseas eliminar este reporte de la nube? Esta acción no se puede deshacer para ningún usuario.',
+                'Eliminar reporte completo',
+                '¿Deseas eliminar este reporte y todas sus fallas asociadas de la nube? Esta acción no se puede deshacer.',
                 async () => {
                     try {
                         await deleteDoc(doc(ordersCollection, id));
-                        showToast('Registro eliminado de la nube.', 'info');
+                        showToast('Reporte eliminado de la nube.', 'info');
                     } catch (error) {
                         console.error('Error al eliminar:', error);
-                        showToast('No se pudo eliminar el registro.', 'error');
+                        showToast('No se pudo eliminar el reporte.', 'error');
                     }
                 }
             );
@@ -1134,7 +1719,7 @@
             if (records.length === 0) return;
             openConfirmModal(
                 'Vaciar toda la bitácora en la nube',
-                `Se eliminarán permanentemente los ${records.length} registros almacenados en la base de datos compartida.`,
+                `Se eliminarán permanentemente los ${records.length} reportes almacenados en la base de datos compartida.`,
                 async () => {
                     try {
                         const deletePromises = records.map(r => deleteDoc(doc(ordersCollection, r.id)));
@@ -1159,6 +1744,7 @@
             const searchTerm = document.getElementById('search-input').value.toLowerCase().trim();
             const severityFilter = document.getElementById('filter-severity').value;
             const statusFilter = document.getElementById('filter-status').value;
+            const categoryFilter = document.getElementById('filter-category').value;
 
             updateStats();
 
@@ -1168,27 +1754,37 @@
                 btnClearAll.classList.add('hidden');
             }
 
-            const filtered = records.filter(rec => {
-                const areaText = rec.area || '';
-                const otText = rec.workOrder || '';
-                const supText = rec.supervisor || '';
-                const matchesSearch =
+            // Filtrar reportes conservando solo las fallas que coinciden con los filtros activos
+            const filteredReports = records.map(rec => {
+                const headerMatches =
                     (rec.forkliftId || '').toLowerCase().includes(searchTerm) ||
-                    otText.toLowerCase().includes(searchTerm) ||
-                    areaText.toLowerCase().includes(searchTerm) ||
-                    supText.toLowerCase().includes(searchTerm) ||
-                    (rec.description || '').toLowerCase().includes(searchTerm) ||
+                    (rec.workOrder || '').toLowerCase().includes(searchTerm) ||
+                    (rec.area || '').toLowerCase().includes(searchTerm) ||
+                    (rec.supervisor || '').toLowerCase().includes(searchTerm) ||
                     (rec.operator || '').toLowerCase().includes(searchTerm);
-                const matchesSeverity = severityFilter === 'ALL' || rec.severity === severityFilter;
-                const matchesStatus = statusFilter === 'ALL'
-                    ? true
-                    : statusFilter === 'Pendiente'
-                        ? (rec.status === 'Pendiente' || rec.status === 'Refutado')
-                        : rec.status === statusFilter;
-                return matchesSearch && matchesSeverity && matchesStatus;
-            });
 
-            if (filtered.length === 0) {
+                const matchingFaults = rec.faults
+                    .map((f, originalIdx) => ({ ...f, originalIdx }))
+                    .filter(f => {
+                        const matchesSearch = !searchTerm || headerMatches ||
+                            (f.description || '').toLowerCase().includes(searchTerm) ||
+                            (f.category || '').toLowerCase().includes(searchTerm);
+
+                        const matchesSeverity = severityFilter === 'ALL' || f.severity === severityFilter;
+                        const matchesCategory = categoryFilter === 'ALL' || f.category === categoryFilter;
+                        const matchesStatus = statusFilter === 'ALL'
+                            ? true
+                            : statusFilter === 'Pendiente'
+                                ? (f.status === 'Pendiente' || f.status === 'Refutado')
+                                : f.status === statusFilter;
+
+                        return matchesSearch && matchesSeverity && matchesCategory && matchesStatus;
+                    });
+
+                return { ...rec, visibleFaults: matchingFaults };
+            }).filter(rec => rec.visibleFaults.length > 0);
+
+            if (filteredReports.length === 0) {
                 listContainer.innerHTML = '';
                 emptyState.classList.remove('hidden');
                 return;
@@ -1196,31 +1792,178 @@
 
             emptyState.classList.add('hidden');
 
-            listContainer.innerHTML = filtered.map(rec => {
-                const badgeStyles = getSeverityBadge(rec.severity);
-                const isClosed = rec.status === 'Cerrado';
-                const isRefuted = rec.status === 'Refutado';
-                const canClose = !isClosed && (activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
-                const canReceive = !isClosed && !rec.receivedByWorkshop && (activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
-                const canRefute = isClosed && activeRole === 'Seguridad';
-                const hasRefutations = Array.isArray(rec.refutations) && rec.refutations.length > 0;
+            listContainer.innerHTML = filteredReports.map(rec => {
+                const faultsHTML = rec.visibleFaults.map(f => {
+                    const idx = f.originalIdx;
+                    const badgeStyles = getSeverityBadge(f.severity);
+                    const isClosed = f.status === 'Cerrado';
+                    const isOnHold = f.status === 'En Espera';
+                    const isRefuted = f.status === 'Refutado';
 
-                const statusBadgeHTML = isClosed
-                    ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                           <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> CERRADO
-                       </span>`
-                    : isRefuted
-                        ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                               <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> REFUTADO POR EHS
+                    const canCloseInArea = !isClosed && (activeRole === 'Supervisor' || activeRole === 'Seguridad');
+                    const canCloseInWorkshop = !isClosed && (activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
+                    const canPutOnHold = !isClosed && !isOnHold && (activeRole === 'Supervisor' || activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
+                    const canResumeHold = isOnHold && (activeRole === 'Supervisor' || activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
+                    const canReceive = !isClosed && !isOnHold && !f.receivedByWorkshop && (activeRole === 'Mantenimiento' || activeRole === 'Seguridad');
+                    const canRefute = isClosed && activeRole === 'Seguridad';
+                    const hasRefutations = Array.isArray(f.refutations) && f.refutations.length > 0;
+
+                    const statusBadgeHTML = isClosed
+                        ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                               <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> ${escapeHTML(f.closure?.closureType || 'CERRADO')}
                            </span>`
-                        : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                               <i data-lucide="clock" class="w-3.5 h-3.5"></i> ABIERTO
-                           </span>`;
+                        : isOnHold
+                            ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-100 text-purple-800 border border-purple-300">
+                                   <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i> EN ESPERA
+                               </span>`
+                            : isRefuted
+                                ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                       <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i> REFUTADO POR EHS
+                                   </span>`
+                                : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                       <i data-lucide="clock" class="w-3.5 h-3.5"></i> PENDIENTE
+                                   </span>`;
+
+                    const cardBorderBg = isClosed
+                        ? 'bg-emerald-50/30 border-emerald-200'
+                        : isOnHold
+                            ? 'bg-purple-50/30 border-purple-200'
+                            : isRefuted
+                                ? 'bg-rose-50/30 border-rose-300'
+                                : 'bg-slate-50/70 border-slate-200';
+
+                    return `
+                    <div class="p-4 rounded-xl border ${cardBorderBg} space-y-3">
+                        <!-- Cabecera de la Falla Individual -->
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-800 text-white">
+                                    Falla #${idx + 1}
+                                </span>
+                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-200/80 text-slate-800">
+                                    <i data-lucide="tag" class="w-3 h-3 text-slate-600"></i>
+                                    ${escapeHTML(f.category || 'General')}
+                                </span>
+                                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${badgeStyles}">
+                                    ${escapeHTML(f.severity)}
+                                </span>
+                                ${statusBadgeHTML}
+                            </div>
+
+                            <!-- Botones de Acción Individual -->
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                ${canReceive ? `
+                                    <button onclick="markFaultReceivedByWorkshop('${rec.id}', ${idx})"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors">
+                                        <i data-lucide="inbox" class="w-3.5 h-3.5"></i>
+                                        <span>Recibir Taller</span>
+                                    </button>
+                                ` : ''}
+                                ${canCloseInArea ? `
+                                    <button onclick="openClosureModal('${rec.id}', ${idx}, 'Área')"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-sm transition-colors">
+                                        <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
+                                        <span>Cerrar en Área</span>
+                                    </button>
+                                ` : ''}
+                                ${canCloseInWorkshop ? `
+                                    <button onclick="openClosureModal('${rec.id}', ${idx}, 'Taller')"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
+                                        <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                                        <span>Cerrar en Taller</span>
+                                    </button>
+                                ` : ''}
+                                ${canPutOnHold ? `
+                                    <button onclick="openHoldModal('${rec.id}', ${idx})"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition-colors">
+                                        <i data-lucide="pause-circle" class="w-3.5 h-3.5"></i>
+                                        <span>Mandar a Espera</span>
+                                    </button>
+                                ` : ''}
+                                ${canResumeHold ? `
+                                    <button onclick="resumeFromHold('${rec.id}', ${idx})"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shadow-sm transition-colors">
+                                        <i data-lucide="play-circle" class="w-3.5 h-3.5"></i>
+                                        <span>Reactivar</span>
+                                    </button>
+                                ` : ''}
+                                ${canRefute ? `
+                                    <button onclick="openRefuteModal('${rec.id}', ${idx})"
+                                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-colors">
+                                        <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
+                                        <span>Refutar</span>
+                                    </button>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Descripción -->
+                        <p class="text-sm text-slate-800 leading-relaxed bg-white p-3 rounded-lg border border-slate-200/70">
+                            ${escapeHTML(f.description)}
+                        </p>
+
+                        <!-- Bloque de Justificación En Espera -->
+                        ${isOnHold && f.holdInfo ? `
+                            <div class="p-3 rounded-xl bg-purple-100/70 border border-purple-300 text-xs text-purple-950 space-y-1">
+                                <div class="flex items-center gap-1.5 font-bold text-purple-900">
+                                    <i data-lucide="pause-circle" class="w-4 h-4 text-purple-700"></i>
+                                    <span>FALLA EN ESPERA — JUSTIFICACIÓN REGISTRADA</span>
+                                </div>
+                                <p><span class="font-semibold">Motivo:</span> ${escapeHTML(f.holdInfo.reason)}</p>
+                                <p><span class="font-semibold">Refacción / Estimado:</span> ${escapeHTML(f.holdInfo.partEta)} &bull; <span class="font-semibold">Registró:</span> ${escapeHTML(f.holdInfo.holdBy)} (${escapeHTML(f.holdInfo.holdAt)})</p>
+                            </div>
+                        ` : ''}
+
+                        <!-- Historial de Refutaciones EHS -->
+                        ${hasRefutations ? `
+                            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5 text-xs">
+                                <div class="flex items-center gap-1.5 font-bold text-rose-900">
+                                    <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
+                                    <span>REFUTACIONES DE SEGURIDAD (EHS) (${f.refutations.length})</span>
+                                </div>
+                                ${f.refutations.map((ref, rIdx) => `
+                                    <div class="pl-3 border-l-2 border-rose-400 text-rose-950">
+                                        <p><span class="font-semibold">#${rIdx + 1} (${escapeHTML(ref.refutedAt)}):</span> ${escapeHTML(ref.reason)}</p>
+                                        <p class="text-[11px] text-rose-700">Inspector: ${escapeHTML(ref.inspector)}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        ` : ''}
+
+                        <!-- Estado de recepción en taller si está pendiente -->
+                        ${(!isClosed && !isOnHold) ? `
+                            <div class="flex items-center gap-2 text-xs ${f.receivedByWorkshop ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-slate-500 bg-white border-slate-200'} px-3 py-1.5 rounded-lg border w-fit">
+                                <i data-lucide="${f.receivedByWorkshop ? 'check-circle' : 'hourglass'}" class="w-3.5 h-3.5"></i>
+                                <span>${f.receivedByWorkshop ? `Recibido por Taller Mecánico el ${escapeHTML(f.receivedAt)}` : 'Disponible para cierre en área, envío a espera o recepción en taller'}</span>
+                            </div>
+                        ` : ''}
+
+                        <!-- Bloque de Cierre Oficial con Firma -->
+                        ${isClosed && f.closure ? `
+                            <div class="p-3 rounded-xl bg-emerald-50/90 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="space-y-1 text-xs">
+                                    <div class="flex items-center gap-1.5 font-bold text-emerald-900">
+                                        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                                        <span>${escapeHTML((f.closure.closureType || 'CERRADO').toUpperCase())}</span>
+                                    </div>
+                                    <p class="text-slate-700"><span class="font-semibold">Responsable:</span> ${escapeHTML(f.closure.mechanicName)} &bull; <span class="font-semibold">No. Trabajador:</span> ${escapeHTML(f.closure.workerNumber)}</p>
+                                    <p class="text-slate-600"><span class="font-semibold">Solución:</span> ${escapeHTML(f.closure.notes)}</p>
+                                    <p class="text-slate-500"><span class="font-semibold">Fecha cierre:</span> ${escapeHTML(f.closure.closedAt)}</p>
+                                </div>
+                                <div class="bg-white border border-emerald-200 rounded-lg p-1.5 flex flex-col items-center shrink-0">
+                                    <img src="${f.closure.signatureDataUrl}" alt="Firma de cierre" class="h-11 w-28 object-contain">
+                                    <span class="text-[10px] text-slate-400 border-t border-slate-100 w-full text-center pt-0.5 mt-0.5">Firma</span>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                    `;
+                }).join('');
 
                 return `
-                <div class="p-4 sm:p-5 rounded-2xl border ${isClosed ? 'bg-slate-50/90 border-emerald-200/80' : isRefuted ? 'bg-rose-50/30 border-rose-300 shadow-sm' : 'bg-white border-slate-200 shadow-sm'} transition-all">
-                    <!-- Cabecera de tarjeta -->
-                    <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+                <div class="p-4 sm:p-5 rounded-2xl border bg-white border-slate-200 shadow-sm space-y-4">
+                    <!-- Encabezado General del Reporte / OT -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white tracking-wide">
                                 <i data-lucide="truck" class="w-3.5 h-3.5 text-amber-400"></i>
@@ -1234,36 +1977,18 @@
                                 <i data-lucide="warehouse" class="w-3.5 h-3.5 text-sky-600"></i>
                                 ${escapeHTML(rec.area || 'Sin área')}
                             </span>
-                            <span class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${badgeStyles}">
-                                ${escapeHTML(rec.severity)}
+                            <span class="text-xs font-medium text-slate-500">
+                                (${rec.faults.length} ${rec.faults.length === 1 ? 'falla registrada' : 'fallas registradas'})
                             </span>
-                            ${statusBadgeHTML}
                         </div>
 
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            ${canReceive ? `
-                                <button onclick="markReceivedByWorkshop('${rec.id}')"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors">
-                                    <i data-lucide="inbox" class="w-3.5 h-3.5"></i>
-                                    <span>Recibir en Taller</span>
-                                </button>
-                            ` : ''}
-                            ${canClose ? `
-                                <button onclick="openClosureModal('${rec.id}')"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors">
-                                    <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
-                                    <span>Cerrar Falla y Firmar</span>
-                                </button>
-                            ` : ''}
-                            ${canRefute ? `
-                                <button onclick="openRefuteModal('${rec.id}')"
-                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-colors">
-                                    <i data-lucide="shield-alert" class="w-3.5 h-3.5"></i>
-                                    <span>Refutar Compostura</span>
-                                </button>
-                            ` : ''}
+                        <div class="flex items-center gap-2">
+                            <span class="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                ${escapeHTML(rec.formattedDate)}
+                            </span>
                             ${activeRole === 'Seguridad' ? `
-                                <button onclick="deleteRecord('${rec.id}')" title="Eliminar registro"
+                                <button onclick="deleteRecord('${rec.id}')" title="Eliminar reporte completo (Solo Admin EHS)"
                                     class="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-red-50 transition-colors">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                                 </button>
@@ -1271,98 +1996,55 @@
                         </div>
                     </div>
 
-                    <!-- Descripción del hallazgo -->
-                    <p class="text-sm text-slate-800 leading-relaxed mb-3 bg-slate-50/80 p-3 rounded-xl border border-slate-100">
-                        ${escapeHTML(rec.description)}
-                    </p>
+                    <!-- Lista de Fallas Individuales dentro del Reporte -->
+                    <div class="space-y-3">
+                        ${faultsHTML}
+                    </div>
 
-                    <!-- Historial de Refutaciones por Seguridad (EHS) si existen -->
-                    ${hasRefutations ? `
-                        <div class="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-2 text-xs">
-                            <div class="flex items-center gap-1.5 font-bold text-rose-900">
-                                <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-600"></i>
-                                <span>OBSERVACIONES DE REFUTACIÓN — SEGURIDAD (EHS) (${rec.refutations.length})</span>
-                            </div>
-                            ${rec.refutations.map((ref, idx) => `
-                                <div class="pl-3 border-l-2 border-rose-400 text-rose-950 space-y-0.5">
-                                    <p><span class="font-semibold">Refutación #${idx + 1} (${escapeHTML(ref.refutedAt)}):</span> ${escapeHTML(ref.reason)}</p>
-                                    <p class="text-[11px] text-rose-700">Verificado por: ${escapeHTML(ref.inspector)} ${ref.previousClosure ? `| Cierre rechazado de: ${escapeHTML(ref.previousClosure.mechanicName)} (#${escapeHTML(ref.previousClosure.workerNumber)})` : ''}</p>
-                                </div>
-                            `).join('')}
-                        </div>
-                    ` : ''}
-
-                    <!-- Estado de recepción en taller -->
-                    ${!isClosed ? `
-                        <div class="mb-3 flex items-center gap-2 text-xs ${rec.receivedByWorkshop ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-slate-500 bg-slate-100 border-slate-200'} px-3 py-1.5 rounded-lg border w-fit">
-                            <i data-lucide="${rec.receivedByWorkshop ? 'check-circle' : 'hourglass'}" class="w-3.5 h-3.5"></i>
-                            <span>${rec.receivedByWorkshop ? `Recibido por Taller Mecánico el ${escapeHTML(rec.receivedAt)}` : (isRefuted ? 'Devuelto a Taller Mecánico por refutación EHS — Pendiente de recepción' : 'Pendiente de recepción en Taller Mecánico')}</span>
-                        </div>
-                    ` : ''}
-
-                    <!-- Bloque de Cierre Firmado por Taller Mecánico -->
-                    ${isClosed && rec.closure ? `
-                        <div class="mb-3 p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div class="space-y-1 text-xs">
-                                <div class="flex items-center gap-1.5 font-bold text-emerald-900">
-                                    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
-                                    <span>CERRADO POR MANTENIMIENTO AUTOMOTRIZ</span>
-                                </div>
-                                <p class="text-slate-700"><span class="font-semibold">Técnico:</span> ${escapeHTML(rec.closure.mechanicName)} &bull; <span class="font-semibold">No. Trabajador:</span> ${escapeHTML(rec.closure.workerNumber)}</p>
-                                <p class="text-slate-600"><span class="font-semibold">Trabajo realizado:</span> ${escapeHTML(rec.closure.notes)}</p>
-                                <p class="text-slate-500"><span class="font-semibold">Fecha de cierre:</span> ${escapeHTML(rec.closure.closedAt)}</p>
-                            </div>
-                            <div class="bg-white border border-emerald-200 rounded-lg p-2 flex flex-col items-center shrink-0">
-                                <img src="${rec.closure.signatureDataUrl}" alt="Firma de cierre" class="h-12 w-32 object-contain">
-                                <span class="text-[10px] text-slate-400 border-t border-slate-100 w-full text-center pt-0.5 mt-0.5">Firma Autorizada</span>
-                            </div>
-                        </div>
-                    ` : ''}
-
-                    <!-- Pie de tarjeta: Supervisor, Operador, Turno y Fecha -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100 text-xs text-slate-500">
-                        <div class="flex flex-wrap items-center gap-3">
-                            <span class="inline-flex items-center gap-1 font-medium text-slate-700">
-                                <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-400"></i>
-                                Sup: ${escapeHTML(rec.supervisor || 'No especificado')}
-                            </span>
-                            <span class="inline-flex items-center gap-1">
-                                <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
-                                Op: ${escapeHTML(rec.operator)}
-                            </span>
-                            <span class="inline-flex items-center gap-1">
-                                <i data-lucide="sun-moon" class="w-3.5 h-3.5 text-slate-400"></i>
-                                ${escapeHTML(rec.shift)}
-                            </span>
-                        </div>
-                        <span class="inline-flex items-center gap-1 font-medium text-slate-400">
-                            <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
-                            ${escapeHTML(rec.formattedDate)}
+                    <!-- Pie del Reporte -->
+                    <div class="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 text-xs text-slate-500">
+                        <span class="inline-flex items-center gap-1 font-medium text-slate-700">
+                            <i data-lucide="user-check" class="w-3.5 h-3.5 text-slate-400"></i>
+                            Reportó: ${escapeHTML(rec.supervisor || 'No especificado')}
+                        </span>
+                        <span class="inline-flex items-center gap-1">
+                            <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400"></i>
+                            Operador: ${escapeHTML(rec.operator)}
+                        </span>
+                        <span class="inline-flex items-center gap-1">
+                            <i data-lucide="sun-moon" class="w-3.5 h-3.5 text-slate-400"></i>
+                            ${escapeHTML(rec.shift)}
                         </span>
                     </div>
                 </div>
                 `;
             }).join('');
 
-            lucide.createIcons();
+            refreshIcons();
         }
 
         function updateStats() {
-            const pendingCount = records.filter(r => r.status === 'Pendiente' || r.status === 'Refutado').length;
-            const closedCount = records.filter(r => r.status === 'Cerrado').length;
-            const criticalCount = records.filter(r => r.severity === 'Crítica').length;
+            const allFaults = records.flatMap(r => r.faults || []);
+            const pendingCount = allFaults.filter(f => f.status === 'Pendiente' || f.status === 'Refutado').length;
+            const holdCount = allFaults.filter(f => f.status === 'En Espera').length;
+            const closedCount = allFaults.filter(f => f.status === 'Cerrado').length;
+            const criticalCount = allFaults.filter(f => f.severity === 'Crítica').length;
 
             const statTotal = document.getElementById('stat-total');
             const statPending = document.getElementById('stat-pending');
+            const statHold = document.getElementById('stat-hold');
             const statClosed = document.getElementById('stat-closed');
             const statCritical = document.getElementById('stat-critical');
-            const tabBadge = document.getElementById('tab-badge-pending');
+            const tabBadgePending = document.getElementById('tab-badge-pending');
+            const tabBadgeHold = document.getElementById('tab-badge-hold');
 
-            if (statTotal) statTotal.textContent = records.length;
+            if (statTotal) statTotal.textContent = allFaults.length;
             if (statPending) statPending.textContent = pendingCount;
+            if (statHold) statHold.textContent = holdCount;
             if (statClosed) statClosed.textContent = closedCount;
             if (statCritical) statCritical.textContent = criticalCount;
-            if (tabBadge) tabBadge.textContent = pendingCount;
+            if (tabBadgePending) tabBadgePending.textContent = pendingCount;
+            if (tabBadgeHold) tabBadgeHold.textContent = holdCount;
         }
 
         function getSeverityBadge(severity) {
@@ -1426,23 +2108,70 @@
                 return;
             }
 
+            // Aplanar todas las fallas individuales conservando la cabecera de su reporte/OT
+            const flatFaults = records.flatMap(rec =>
+                (rec.faults || []).map((f, idx) => ({
+                    ...f,
+                    faultNumber: idx + 1,
+                    forkliftId: rec.forkliftId,
+                    workOrder: rec.workOrder || 'S/N',
+                    area: rec.area || 'N/A',
+                    supervisor: rec.supervisor || 'N/A',
+                    formattedDate: rec.formattedDate
+                }))
+            );
+
             const exportFilter = document.getElementById('pdf-export-filter').value;
-            let recordsToExport = records;
-            let reportFilterLabel = 'Historial Completo';
+            let reportFilterLabel = 'Reporte Completo (Pendientes, En Espera y Cerradas)';
             let fileSuffix = 'Completo';
 
             if (exportFilter === 'OPEN') {
-                recordsToExport = records.filter(r => r.status === 'Pendiente' || r.status === 'Refutado');
-                reportFilterLabel = 'Solo Órdenes Abiertas / En Taller';
-                fileSuffix = 'Abiertas';
+                reportFilterLabel = 'Solo Fallas Pendientes / Refutadas';
+                fileSuffix = 'Pendientes';
+            } else if (exportFilter === 'HOLD') {
+                reportFilterLabel = 'Solo Fallas En Espera';
+                fileSuffix = 'En_Espera';
             } else if (exportFilter === 'CLOSED') {
-                recordsToExport = records.filter(r => r.status === 'Cerrado');
-                reportFilterLabel = 'Solo Órdenes Cerradas (Firmadas)';
+                reportFilterLabel = 'Solo Fallas Cerradas (Área / Taller)';
                 fileSuffix = 'Cerradas';
             }
 
-            if (recordsToExport.length === 0) {
-                showToast(`No hay registros en la categoría "${reportFilterLabel}" para descargar.`, 'error');
+            const pendingFaults = flatFaults.filter(f => f.status === 'Pendiente' || f.status === 'Refutado');
+            const holdFaults = flatFaults.filter(f => f.status === 'En Espera');
+            const closedFaults = flatFaults.filter(f => f.status === 'Cerrado');
+
+            const sectionsToRender = [];
+            if (exportFilter === 'ALL' || exportFilter === 'OPEN') {
+                sectionsToRender.push({
+                    title: `1. FALLAS PENDIENTES / EN ATENCIÓN (${pendingFaults.length})`,
+                    headerColor: [180, 83, 9],     // Ámbar oscuro / Naranja
+                    rowTint: [255, 251, 235],
+                    items: pendingFaults,
+                    type: 'OPEN'
+                });
+            }
+            if (exportFilter === 'ALL' || exportFilter === 'HOLD') {
+                sectionsToRender.push({
+                    title: `2. FALLAS EN ESPERA POR REFACCIÓN O JUSTIFICACIÓN (${holdFaults.length})`,
+                    headerColor: [107, 33, 168],   // Morado / Púrpura
+                    rowTint: [250, 245, 255],
+                    items: holdFaults,
+                    type: 'HOLD'
+                });
+            }
+            if (exportFilter === 'ALL' || exportFilter === 'CLOSED') {
+                sectionsToRender.push({
+                    title: `3. FALLAS CERRADAS — EN ÁREA O TALLER MECÁNICO (${closedFaults.length})`,
+                    headerColor: [4, 120, 87],     // Verde Esmeralda
+                    rowTint: [236, 253, 245],
+                    items: closedFaults,
+                    type: 'CLOSED'
+                });
+            }
+
+            const totalSelectedItems = sectionsToRender.reduce((acc, s) => acc + s.items.length, 0);
+            if (totalSelectedItems === 0) {
+                showToast(`No hay fallas en la categoría "${reportFilterLabel}" para descargar.`, 'error');
                 return;
             }
 
@@ -1471,116 +2200,148 @@
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'bold');
                 doc.setTextColor(125, 211, 252);
-                doc.text(`Reporte de Preusos y Órdenes de Trabajo — ${reportFilterLabel}`, 39, 18.5);
-
-                const openCount = recordsToExport.filter(r => r.status === 'Pendiente' || r.status === 'Refutado').length;
-                const closedCount = recordsToExport.filter(r => r.status === 'Cerrado').length;
+                doc.text(`Bitácora de Preusos y Fallas Clasificadas — ${reportFilterLabel}`, 39, 18.5);
 
                 doc.setFontSize(8.5);
                 doc.setFont('helvetica', 'normal');
                 doc.setTextColor(203, 213, 225);
-                doc.text(`Seguridad (EHS)  |  Emisión: ${exportDateStr}  |  Registros en reporte: ${recordsToExport.length}  |  Abiertas/Refutadas: ${openCount}  |  Cerradas: ${closedCount}`, 39, 25);
+                doc.text(
+                    `Seguridad (EHS)  |  Emisión: ${exportDateStr}  |  Pendientes: ${pendingFaults.length}  |  En Espera: ${holdFaults.length}  |  Cerradas: ${closedFaults.length}`,
+                    39,
+                    25
+                );
 
-                const tableColumns = [
-                    'Fecha / Unidad',
-                    'No. OT',
-                    'Área / Supervisor',
-                    'Prioridad / Estatus',
-                    'Falla u Observación',
-                    'Cierre Taller Mecánico / Refutación EHS',
-                    'Firma'
-                ];
+                let currentY = 36;
 
-                const tableRows = recordsToExport.map(r => {
-                    let closureText = r.closure
-                        ? `${r.closure.mechanicName}\nNo. Trab: ${r.closure.workerNumber}\nFecha: ${r.closure.closedAt}\n${r.closure.notes}`
-                        : (r.receivedByWorkshop ? `Recibido en Taller\n(${r.receivedAt})` : 'Pendiente de atención');
+                for (const section of sectionsToRender) {
+                    if (section.items.length === 0 && exportFilter === 'ALL') continue;
 
-                    if (Array.isArray(r.refutations) && r.refutations.length > 0) {
-                        const lastRef = r.refutations[r.refutations.length - 1];
-                        closureText += `\n[REFUTADO EHS (${r.refutations.length})]: ${lastRef.reason} (${lastRef.inspector})`;
+                    // Salto de página si queda poco espacio antes de iniciar nueva tabla
+                    if (currentY > 175) {
+                        doc.addPage();
+                        currentY = 16;
                     }
 
-                    return [
-                        `${r.formattedDate}\nUnidad: ${r.forkliftId}`,
-                        r.workOrder || 'S/N',
-                        `${r.area || 'N/A'}\nSup: ${r.supervisor || 'N/A'}`,
-                        `${r.severity}\n[${r.status.toUpperCase()}]`,
-                        r.description,
-                        closureText,
-                        '' // Espacio reservado para dibujar la imagen de la firma
-                    ];
-                });
+                    // Título de sección coloreado
+                    doc.setFillColor(...section.headerColor);
+                    doc.roundedRect(14, currentY, 269, 7.5, 1.5, 1.5, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFontSize(9.5);
+                    doc.setFont('helvetica', 'bold');
+                    doc.text(section.title, 18, currentY + 5.2);
+                    currentY += 9.5;
 
-                doc.autoTable({
-                    head: [tableColumns],
-                    body: tableRows,
-                    startY: 36,
-                    theme: 'grid',
-                    styles: {
-                        font: 'helvetica',
-                        fontSize: 8,
-                        cellPadding: 2.8,
-                        textColor: [30, 41, 59],
-                        lineColor: [226, 232, 240],
-                        lineWidth: 0.2,
-                        valign: 'middle',
-                        minCellHeight: 16
-                    },
-                    headStyles: {
-                        fillColor: [12, 35, 131],
-                        textColor: [255, 255, 255],
-                        fontStyle: 'bold',
-                        halign: 'left',
-                        minCellHeight: 9
-                    },
-                    columnStyles: {
-                        0: { cellWidth: 32 },
-                        1: { cellWidth: 24, fontStyle: 'bold' },
-                        2: { cellWidth: 38 },
-                        3: { cellWidth: 25 },
-                        4: { cellWidth: 'auto' },
-                        5: { cellWidth: 48 },
-                        6: { cellWidth: 28 }
-                    },
-                    didParseCell: function (data) {
-                        if (data.section === 'body' && data.column.index === 3) {
-                            if (data.cell.raw.includes('REFUTADO') || data.cell.raw.includes('Crítica')) {
-                                data.cell.styles.textColor = [185, 28, 28];
-                                data.cell.styles.fontStyle = 'bold';
-                            } else if (data.cell.raw.includes('CERRADO')) {
-                                data.cell.styles.textColor = [4, 120, 87];
-                                data.cell.styles.fontStyle = 'bold';
+                    const isClosedSection = section.type === 'CLOSED';
+                    const tableColumns = isClosedSection
+                        ? ['Fecha / Unidad', 'OT / Falla', 'Área / Reportó', 'Clasificación / Prioridad', 'Descripción de Falla', 'Detalle de Cierre (Área / Taller)', 'Firma']
+                        : section.type === 'HOLD'
+                            ? ['Fecha / Unidad', 'OT / Falla', 'Área / Reportó', 'Clasificación / Prioridad', 'Descripción de Falla', 'Justificación de Espera / Refacción']
+                            : ['Fecha / Unidad', 'OT / Falla', 'Área / Reportó', 'Clasificación / Prioridad', 'Descripción de Falla', 'Estatus en Taller / Observaciones EHS'];
+
+                    const tableRows = section.items.map(f => {
+                        let detailCol = '';
+                        if (section.type === 'CLOSED' && f.closure) {
+                            detailCol = `[${f.closure.closureType || 'Cerrado'}]\n${f.closure.mechanicName} (Trab: ${f.closure.workerNumber})\nFecha: ${f.closure.closedAt}\n${f.closure.notes}`;
+                        } else if (section.type === 'HOLD' && f.holdInfo) {
+                            detailCol = `Motivo: ${f.holdInfo.reason}\nRefacción/ETA: ${f.holdInfo.partEta}\nRegistró: ${f.holdInfo.holdBy} (${f.holdInfo.holdAt})`;
+                        } else {
+                            detailCol = f.receivedByWorkshop
+                                ? `Recibido en Taller (${f.receivedAt})`
+                                : 'Pendiente de recepción / cierre';
+                            if (Array.isArray(f.refutations) && f.refutations.length > 0) {
+                                const lastRef = f.refutations[f.refutations.length - 1];
+                                detailCol += `\n[REFUTADO EHS]: ${lastRef.reason} (${lastRef.inspector})`;
                             }
                         }
-                    },
-                    didDrawCell: function (data) {
-                        // Dibujar imagen de firma en la columna 6 si el registro está cerrado
-                        if (data.section === 'body' && data.column.index === 6) {
-                            const rec = recordsToExport[data.row.index];
-                            if (rec && rec.closure && rec.closure.signatureDataUrl) {
-                                const imgWidth = 24;
-                                const imgHeight = 11;
-                                const x = data.cell.x + (data.cell.width - imgWidth) / 2;
-                                const y = data.cell.y + (data.cell.height - imgHeight) / 2;
-                                doc.addImage(rec.closure.signatureDataUrl, 'PNG', x, y, imgWidth, imgHeight);
+
+                        const baseRow = [
+                            `${f.formattedDate}\nUnidad: ${f.forkliftId}`,
+                            `${f.workOrder}\n(Falla #${f.faultNumber})`,
+                            `${f.area}\nSup: ${f.supervisor}`,
+                            `${f.category}\n[${f.severity}]`,
+                            f.description,
+                            detailCol
+                        ];
+
+                        if (isClosedSection) baseRow.push('');
+                        return baseRow;
+                    });
+
+                    const colStyles = isClosedSection
+                        ? {
+                            0: { cellWidth: 30 },
+                            1: { cellWidth: 23, fontStyle: 'bold' },
+                            2: { cellWidth: 36 },
+                            3: { cellWidth: 36 },
+                            4: { cellWidth: 'auto' },
+                            5: { cellWidth: 50 },
+                            6: { cellWidth: 26 }
+                        }
+                        : {
+                            0: { cellWidth: 32 },
+                            1: { cellWidth: 25, fontStyle: 'bold' },
+                            2: { cellWidth: 38 },
+                            3: { cellWidth: 38 },
+                            4: { cellWidth: 'auto' },
+                            5: { cellWidth: 58 }
+                        };
+
+                    doc.autoTable({
+                        head: [tableColumns],
+                        body: tableRows,
+                        startY: currentY,
+                        theme: 'grid',
+                        styles: {
+                            font: 'helvetica',
+                            fontSize: 7.8,
+                            cellPadding: 2.5,
+                            textColor: [30, 41, 59],
+                            fillColor: section.rowTint,
+                            lineColor: [203, 213, 225],
+                            lineWidth: 0.2,
+                            valign: 'middle',
+                            minCellHeight: isClosedSection ? 15 : 11
+                        },
+                        headStyles: {
+                            fillColor: section.headerColor,
+                            textColor: [255, 255, 255],
+                            fontStyle: 'bold',
+                            halign: 'left',
+                            minCellHeight: 8
+                        },
+                        columnStyles: colStyles,
+                        didDrawCell: function (data) {
+                            if (isClosedSection && data.section === 'body' && data.column.index === 6) {
+                                const item = section.items[data.row.index];
+                                if (item && item.closure && item.closure.signatureDataUrl) {
+                                    const imgWidth = 22;
+                                    const imgHeight = 10;
+                                    const x = data.cell.x + (data.cell.width - imgWidth) / 2;
+                                    const y = data.cell.y + (data.cell.height - imgHeight) / 2;
+                                    doc.addImage(item.closure.signatureDataUrl, 'PNG', x, y, imgWidth, imgHeight);
+                                }
                             }
                         }
-                    },
-                    didDrawPage: function (data) {
-                        const pageCount = doc.internal.getNumberOfPages();
-                        doc.setFontSize(8);
-                        doc.setTextColor(148, 163, 184);
-                        doc.text(
-                            `Página ${data.pageNumber} de ${pageCount} - Kimberly-Clark de México Planta Bajío | ${reportFilterLabel} | Seguridad (EHS)`,
-                            14,
-                            doc.internal.pageSize.height - 8
-                        );
-                    }
-                });
+                    });
+
+                    currentY = doc.lastAutoTable.finalY + 8;
+                }
+
+                // Numeración de páginas en todo el documento
+                const totalPages = doc.internal.getNumberOfPages();
+                for (let p = 1; p <= totalPages; p++) {
+                    doc.setPage(p);
+                    doc.setFontSize(8);
+                    doc.setTextColor(148, 163, 184);
+                    doc.text(
+                        `Página ${p} de ${totalPages} — Kimberly-Clark de México Planta Bajío | ${reportFilterLabel} | Seguridad (EHS)`,
+                        14,
+                        doc.internal.pageSize.height - 7
+                    );
+                }
 
                 const fileDate = now.toISOString().slice(0, 10);
-                doc.save(`KCM_Bajio_OT_${fileSuffix}_${fileDate}.pdf`);
+                doc.save(`KCM_Bajio_Fallas_${fileSuffix}_${fileDate}.pdf`);
                 showToast(`Reporte PDF (${reportFilterLabel}) descargado correctamente.`, 'success');
 
             } catch (error) {
@@ -1627,7 +2388,7 @@
             `;
 
             container.appendChild(toast);
-            lucide.createIcons();
+            refreshIcons();
 
             setTimeout(() => {
                 toast.style.opacity = '0';
@@ -1668,8 +2429,16 @@
         // Exponer funciones al ámbito global para eventos onclick en HTML
         window.openAuthModal = openAuthModal;
         window.cancelRoleSwitch = cancelRoleSwitch;
+        window.openPasswordModal = openPasswordModal;
+        window.closePasswordModal = closePasswordModal;
         window.switchTab = switchTab;
-        window.markReceivedByWorkshop = markReceivedByWorkshop;
+        window.addFaultEntryRow = addFaultEntryRow;
+        window.removeFaultEntryRow = removeFaultEntryRow;
+        window.updateCategoryHint = updateCategoryHint;
+        window.markFaultReceivedByWorkshop = markFaultReceivedByWorkshop;
+        window.openHoldModal = openHoldModal;
+        window.closeHoldModal = closeHoldModal;
+        window.resumeFromHold = resumeFromHold;
         window.openClosureModal = openClosureModal;
         window.closeClosureModal = closeClosureModal;
         window.clearSignature = clearSignature;
